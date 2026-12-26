@@ -1,0 +1,14 @@
+title: Max Mustermann
+subtitle: Software developer
+photo: photo.svg
+favicon: ☕
+description: I like small tools, long walks, and good coffee.
+links:
+  - title: GitHub
+    description: Open source projects and experiments
+    target: https://github.com/
+  - title: Photos
+    description: Pictures from my travels
+    target: https://example.com/photos
+  - title: Email
+    target: mailto:max@example.com

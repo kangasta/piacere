@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "piacere"
+version = "0.1.0"
+description = "Generate a personal website from a YAML configuration"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["Jinja2>=3.1", "PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pycodestyle>=2.14"]
+
+[project.scripts]
+piacere = "piacere.cli:main"
+
+[tool.setuptools]
+packages = ["piacere"]
+
+[tool.setuptools.package-data]
+piacere = ["templates/*", "static/*"]

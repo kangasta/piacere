@@ -1,0 +1,5 @@
+<svg class="photo placeholder" viewBox="0 0 128 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect class="placeholder-background" width="128" height="128"/>
+  <circle class="placeholder-figure" cx="64" cy="50" r="24"/>
+  <path class="placeholder-figure" d="M16 128a48 44 0 0 1 96 0z"/>
+</svg>

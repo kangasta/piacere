@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ site.title }}{% endblock %}</title>
+  {% if site.description %}
+  <meta name="description" content="{{ site.description | replace('\n', ' ') }}">
+  {% endif %}
+  <link rel="icon" href="{{ favicon_url }}">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
