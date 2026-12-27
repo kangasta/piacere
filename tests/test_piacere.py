@@ -6,7 +6,14 @@ from pathlib import Path
 
 from piacere.background import generate_background
 from piacere.cli import main
-from piacere.config import ConfigError, Link, Site, parse_site
+from piacere.config import (
+    ConfigError,
+    Link,
+    LinksCard,
+    MarkdownCard,
+    Site,
+    parse_site,
+)
 from piacere.generator import build_site
 
 EXAMPLES = Path(__file__).parent.parent / "example"
@@ -33,7 +40,7 @@ class BuildSiteTest(TempDirTestCase):
                 subtitle="Developer",
                 photo="me.JPG",
                 description="Likes coffee",
-                links=(link,),
+                cards=(LinksCard((link,)),),
             )
         )
 
@@ -56,7 +63,7 @@ class BuildSiteTest(TempDirTestCase):
 
     def test_escapes_content(self):
         link = Link(title="A & B", target='"><script>')
-        html = self.build(Site(title="<b>A</b>", links=(link,)))
+        html = self.build(Site(title="<b>A</b>", cards=(LinksCard((link,)),)))
 
         self.assertNotIn("<b>", html)
         self.assertNotIn("<script>", html)
@@ -70,13 +77,70 @@ class BuildSiteTest(TempDirTestCase):
             "tel:+123",
         )
         links = tuple(Link(title="Link", target=target) for target in targets)
-        html = self.build(Site(title="Alex", links=links))
+        html = self.build(Site(title="Alex", cards=(LinksCard(links),)))
 
         new_tab = ' target="_blank" rel="noopener"'
         self.assertIn(f'href="https://example.com"{new_tab}>', html)
         self.assertIn(f'href="/cv.pdf"{new_tab}>', html)
         self.assertIn('href="mailto:a@example.com">', html)
         self.assertIn('href="tel:+123">', html)
+
+    def build_markdown(self, content):
+        card = MarkdownCard(content)
+        return self.build(Site(title="Alex", cards=(card,)))
+
+    def test_renders_cards_in_order(self):
+        links = {"type": "links", "links": [{"title": "L", "target": "/l"}]}
+        first = {"type": "markdown", "content": "First"}
+        last = {"type": "markdown", "content": "Last"}
+        html = self.build(
+            parse_site({"title": "Alex", "cards": [first, links, last]})
+        )
+
+        positions = [
+            html.index(text) for text in ("<p>First", 'href="/l"', "<p>Last")
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_renders_markdown(self):
+        html = self.build_markdown(
+            "# Title\n\n**bold** ~~old~~\n\n- item\n\n| a |\n| - |\n| b |"
+        )
+
+        for expected in (
+            "<h2>Title</h2>",
+            "<strong>bold</strong> <s>old</s>",
+            "<li>item</li>",
+            "<td>b</td>",
+        ):
+            self.assertIn(expected, html)
+
+    def test_markdown_does_not_allow_html_or_scripts(self):
+        html = self.build_markdown("<script>x</script> [a](javascript:x)")
+
+        self.assertNotIn("<script>", html)
+        self.assertNotIn('href="javascript:', html)
+
+    def test_markdown_links_open_in_new_tab_except_mail(self):
+        html = self.build_markdown("[a](https://a.example) [b](mailto:b@c.d)")
+
+        self.assertIn(
+            '<a href="https://a.example" target="_blank" rel="noopener">', html
+        )
+        self.assertIn('<a href="mailto:b@c.d">', html)
+
+    def test_markdown_images(self):
+        (self.path / "my cat.PNG").write_bytes(b"cat")
+        url = "https://example.com/dog.png"
+        html = self.build_markdown(f"![Cat](<my cat.PNG>) ![Dog]({url})")
+
+        self.assertIn('<img src="card-1-image-1.png" alt="Cat"', html)
+        self.assertIn(f'<img src="{url}" alt="Dog"', html)
+        image = (self.path / "card-1-image-1.png").read_bytes()
+        self.assertEqual(image, b"cat")
+
+        with self.assertRaisesRegex(ConfigError, "card-1-image-1: file not"):
+            self.build_markdown("![Missing](nope.png)")
 
     def test_remote_photo_is_linked(self):
         url = "https://example.com/me.jpg"
@@ -286,16 +350,29 @@ class ParseSiteTest(unittest.TestCase):
             ({}, "title: required"),
             ({"title": 42}, "title: expected text"),
             ({"title": "A", "foto": "x"}, r"unknown field\(s\): foto"),
-            ({"title": "A", "links": {}}, "links: expected a list"),
-            (
-                {"title": "A", "links": ["x"]},
-                r"links\[0\]: expected a mapping",
-            ),
-            (
-                {"title": "A", "links": [{"title": "x"}]},
-                r"links\[0\]\.target: required",
-            ),
+            ({"title": "A", "links": []}, r"unknown field\(s\): links"),
+            ({"title": "A", "cards": {}}, "cards: expected a list"),
         ]
+        for card, message in (
+            ("x", r"cards\[0\]: expected a mapping"),
+            ({}, r"cards\[0\]\.type: required"),
+            ({"type": "x"}, r"cards\[0\]\.type: expected links or markdown"),
+            ({"type": "links"}, r"cards\[0\]\.links: required"),
+            (
+                {"type": "links", "links": {"title": "x"}},
+                r"cards\[0\]\.links: expected a list",
+            ),
+            (
+                {"type": "links", "links": [{"title": "x"}]},
+                r"cards\[0\]\.links\[0\]\.target: required",
+            ),
+            ({"type": "markdown"}, r"cards\[0\]\.content: required"),
+            (
+                {"type": "markdown", "content": "x", "links": []},
+                r"cards\[0\]: unknown field\(s\): links",
+            ),
+        ):
+            cases.append(({"title": "A", "cards": [card]}, message))
         for theme, message in (
             ("blue", "theme: expected a mapping"),
             ({"text": "red"}, r"theme: unknown field\(s\): text"),

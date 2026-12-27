@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Generate a personal website from a YAML configuration"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["Jinja2>=3.1", "PyYAML>=6.0"]
+dependencies = ["Jinja2>=3.1", "markdown-it-py>=3.0", "PyYAML>=6.0"]
 
 [project.optional-dependencies]
 dev = ["pycodestyle>=2.14"]

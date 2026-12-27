@@ -39,10 +39,17 @@ subtitle: Barista
 photo: photo.jpg
 favicon: ☕
 description: I like latte art and good coffee.
-links:
-  - title: Photos
-    description: Pictures from my travels
-    target: https://example.com/photos
+cards:
+  - type: markdown
+    content: |
+      # About me
+
+      I have been making **coffee** since 2015.
+  - type: links
+    links:
+      - title: Photos
+        description: Pictures from my travels
+        target: https://example.com/photos
 ```
 
 | Field | Required | Notes |
@@ -54,10 +61,32 @@ links:
 | `description` | no | Plain text; line breaks are kept |
 | `background` | no | Page background, see [Background](#background). Generated from the theme colors by default |
 | `theme` | no | Theme colors, see [Theme](#theme) |
-| `links` | no | List of links, shown in one card |
+| `cards` | no | List of cards to show below the basic details, see [Cards](#cards) |
+
+### Cards
+
+Cards are shown in the order they are listed. The `type` field, which is
+required, defines the other fields of the card.
+
+A card with `type: links` shows a list of links:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `links` | yes | List of links |
 | `links[].title` | yes | |
 | `links[].description` | no | |
 | `links[].target` | yes | Any link target, e.g. a URL or `mailto:` address. Opens in a new tab, except `mailto:` and `tel:` |
+
+A card with `type: markdown` shows formatted text:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `content` | yes | Text in [CommonMark](https://commonmark.org/help/) format. Tables and `~~strikethrough~~` are also supported |
+
+Use `|` after `content:`, as in the example above, to keep the line breaks.
+Image paths are relative to the YAML file. Links open in a new tab like in links
+cards. Headings are rendered one level lower, because the site title is the main
+heading of the page. HTML tags are shown as text.
 
 ### Theme
 

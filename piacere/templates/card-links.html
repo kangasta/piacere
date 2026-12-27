@@ -1,0 +1,19 @@
+    <nav aria-label="Links">
+      <ul class="card links">
+        {% for link in card.links %}
+        <li>
+          <a class="link" href="{{ link.target }}"{% if link.target is opened_in_new_tab %} target="_blank" rel="noopener"{% endif %}>
+            <span class="link-text">
+              <span class="link-title">{{ link.title }}</span>
+              {% if link.description %}
+              <span class="description">{{ link.description }}</span>
+              {% endif %}
+            </span>
+            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="m6 3 5 5-5 5"/>
+            </svg>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
