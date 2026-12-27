@@ -1,12 +1,5 @@
-{% macro gradient(id, value) %}
-    <linearGradient id="{{ id }}" gradientTransform="rotate({{ value.angle }} 0.5 0.5)">
-      <stop offset="0" style="stop-color: {{ value.start }}"/>
-      <stop offset="1" style="stop-color: {{ value.end }}"/>
-    </linearGradient>
-{% endmacro %}
 {% set id = "background-" ~ background.name %}
-{# Draw outside the view box to avoid the blur fading the edges. #}
-{% set margin = 50 %}
+{% set margin = background.margin %}
 <svg class="background {{ id }}" viewBox="0 0 {{ background.width }} {{ background.height }}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs>
     <filter id="{{ id }}-filter" filterUnits="userSpaceOnUse" x="{{ -margin }}" y="{{ -margin }}" width="{{ background.width + 2 * margin }}" height="{{ background.height + 2 * margin }}" color-interpolation-filters="sRGB">
@@ -15,21 +8,16 @@
       <feColorMatrix values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="grain"/>
       <feComposite in="shapes" in2="grain" operator="arithmetic" k1="0" k2="1" k3="0.24" k4="-0.12"/>
     </filter>
-{{ gradient(id ~ "-base", background.gradient) }}
-    {% for shape in background.shapes %}
-{{ gradient(id ~ "-" ~ loop.index, shape.gradient) }}
+    {% for layer in background.layers %}
+    <linearGradient id="{{ id }}-{{ loop.index }}" gradientUnits="userSpaceOnUse" x1="{{ layer.start[0] }}" y1="{{ layer.start[1] }}" x2="{{ layer.end[0] }}" y2="{{ layer.end[1] }}">
+      <stop offset="0" style="stop-color: {{ layer.start_color }}"/>
+      <stop offset="1" style="stop-color: {{ layer.end_color }}"/>
+    </linearGradient>
     {% endfor %}
   </defs>
   <g filter="url(#{{ id }}-filter)">
-    <rect x="{{ -margin }}" y="{{ -margin }}" width="{{ background.width + 2 * margin }}" height="{{ background.height + 2 * margin }}" fill="url(#{{ id }}-base)"/>
-    {% for shape in background.shapes %}
-    <g transform="translate({{ shape.x }} {{ shape.y }}) rotate({{ shape.angle }})">
-      {% if shape.kind == "ellipse" %}
-      <ellipse rx="{{ shape.width / 2 }}" ry="{{ shape.height / 2 }}" fill="url(#{{ id }}-{{ loop.index }})"/>
-      {% else %}
-      <rect x="{{ -shape.width / 2 }}" y="{{ -shape.height / 2 }}" width="{{ shape.width }}" height="{{ shape.height }}" fill="url(#{{ id }}-{{ loop.index }})"/>
-      {% endif %}
-    </g>
+    {% for layer in background.layers %}
+    <path d="{{ layer.path }}" fill="url(#{{ id }}-{{ loop.index }})"/>
     {% endfor %}
   </g>
 </svg>

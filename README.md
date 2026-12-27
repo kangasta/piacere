@@ -119,15 +119,16 @@ background, either set both of them or define a color for both modes with
 
 ### Background
 
-By default, the page background is an SVG image with random shapes in the page
-colors. The shapes depend on the `title`, so they stay the same between builds.
-To get different shapes, use `shapes` with any number or text as a seed:
+By default, the page background is an SVG image of a random valley between
+hills, drawn in the page colors. The valley depends on the `title`, so it stays
+the same between builds. To get a different valley, use `valley` with any number
+or text as a seed:
 
 ```yaml
-background: shapes(1234)
+background: valley(1234)
 ```
 
-You can also replace the shapes with an image or any value of the CSS
+You can also replace the valley with an image or any value of the CSS
 [background](https://developer.mozilla.org/en-US/docs/Web/CSS/background)
 property. To use only the background color, set it to `none`.
 
@@ -151,7 +152,7 @@ handled as an image. As with `colors`, use quotes around values that contain
 `#`.
 
 The cards are slightly transparent. They are more solid on top of images and CSS
-values than on top of the generated shapes, to keep the text readable.
+values than on top of the generated valley, to keep the text readable.
 
 ## Development
 

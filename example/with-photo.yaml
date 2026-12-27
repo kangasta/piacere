@@ -3,7 +3,6 @@ subtitle: Barista
 photo: photo.svg
 favicon: ☕
 description: I like latte art, long walks, and good coffee.
-background: shapes(dfsva)
 cards:
   - type: markdown
     content: |
