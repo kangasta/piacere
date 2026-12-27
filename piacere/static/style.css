@@ -1,24 +1,30 @@
 :root {
   color-scheme: light dark;
-  --foreground-primary: #1c2026;
-  --foreground-secondary: #59616d;
-  --background-primary: #f3f4f6;
-  --background-secondary: #ffffff;
+  --foreground: #1c2026;
+  --background: #f3f4f6;
   --accent: #1f5fbf;
+  --foreground-muted: color-mix(
+    in srgb,
+    var(--foreground) 70%,
+    var(--background)
+  );
+  --card-background: rgb(
+    from var(--background) calc(r + 12) calc(g + 12) calc(b + 12)
+  );
   --border: color-mix(
     in srgb,
-    var(--foreground-secondary) 20%,
-    var(--background-secondary)
+    var(--foreground-muted) 20%,
+    var(--card-background)
   );
   --placeholder-background: color-mix(
     in srgb,
     var(--accent) 20%,
-    var(--background-secondary)
+    var(--card-background)
   );
   --placeholder-figure: color-mix(
     in srgb,
     var(--accent) 60%,
-    var(--foreground-secondary)
+    var(--foreground-muted)
   );
   /* Includes 1rem of page padding on both sides of the cards. */
   --width: 26rem;
@@ -37,10 +43,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --foreground-primary: #eceef1;
-    --foreground-secondary: #a5adb8;
-    --background-primary: #14171b;
-    --background-secondary: #1e2227;
+    --foreground: #eceef1;
+    --background: #14171b;
     --accent: #8ab8ff;
     --card-brightness: 0.9;
     --custom-background-card-brightness: 0.7;
@@ -55,12 +59,12 @@
 }
 
 html {
-  background: var(--background-primary);
+  background: var(--background);
 }
 
 body {
   margin: 0;
-  color: var(--foreground-primary);
+  color: var(--foreground);
   font-family: var(--font);
   line-height: 1.5;
 }
@@ -102,7 +106,7 @@ main {
   border-radius: var(--radius);
   background: color-mix(
     in srgb,
-    var(--background-secondary) var(--card-opacity),
+    var(--card-background) var(--card-opacity),
     transparent
   );
   box-shadow: var(--card-shadow);
@@ -148,7 +152,7 @@ h1 {
 }
 
 .description {
-  color: var(--foreground-secondary);
+  color: var(--foreground-muted);
   white-space: pre-line;
 }
 
@@ -196,7 +200,7 @@ h1 {
   width: 1rem;
   height: 1rem;
   fill: none;
-  stroke: var(--foreground-secondary);
+  stroke: var(--foreground-muted);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;

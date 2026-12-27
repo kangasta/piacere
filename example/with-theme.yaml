@@ -13,10 +13,6 @@ links:
     target: mailto:erika@example.com
 theme:
   # The first color is used in light mode and the second in dark mode.
-  foreground:
-    primary: "light-dark(#1b2b22, #e8f2ec)"
-    secondary: "light-dark(#526359, #a3b8ac)"
-  background:
-    primary: "light-dark(#e6f2ec, #0d1f17)"
-    secondary: "light-dark(#ffffff, #163025)"
+  foreground: "light-dark(#1b2b22, #e8f2ec)"
+  background: "light-dark(#e6f2ec, #0d1f17)"
   accent: "light-dark(#0b6b45, #6fdca8)"
