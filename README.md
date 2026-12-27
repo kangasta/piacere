@@ -13,6 +13,16 @@ Requires Python 3.11 or later. Install the latest version from
 pip install piacere
 ```
 
+To also create a preview image of the page and PNG versions of the favicon,
+install the `screenshot` extra, which uses a browser through Playwright:
+
+```sh
+pip install 'piacere[screenshot]'
+```
+
+Chrome or Edge is used if you have it installed. Otherwise, run
+`playwright install chromium` to install a browser.
+
 ## Usage
 
 Create a file named `site.yaml`. Only the title is required, see
@@ -144,6 +154,15 @@ favicon: waves(1234)
 
 You can also use an emoji or your own image instead.
 
+If the favicon is generated, an emoji, or an SVG image, `piacere build` also
+creates PNG versions of it: `favicon-32x32.png` for browsers and services that do
+not support SVG, and `apple-touch-icon.png` for the iOS home screen. This requires
+the `screenshot` extra, see [Installation](#installation). Without it, the build
+shows a warning and leaves them out.
+
+The PNG versions use the light mode colors. Emojis look the same as on the computer
+that builds the site, which needs to have an emoji font.
+
 ### Background
 
 By default, the page background is a random SVG image drawn in the page colors:
@@ -200,9 +219,12 @@ og:
 | `image` | no | Path relative to the YAML file, an `http(s)` URL, or a [screenshot](#screenshot). Defaults to `screenshot(light)` |
 
 The title is the page title, e.g. `Max Mustermann, Barista`, and the description
-is the same as on the page.
+is the same as on the page. The URL is also set as the canonical URL of the page,
+which search engines use if the page is available in many addresses.
 
-To use your own image, prefer a PNG or JPEG of 1200x630 pixels.
+To use your own image, prefer a PNG or JPEG of 1200x630 pixels. The dimensions of
+the image are included in the metadata if it is a local file in one of these
+formats.
 
 #### Screenshot
 
@@ -223,12 +245,5 @@ The image is saved as `og-image.png` when running `piacere build`, but not in
 `piacere dev`. If it would be larger than 475 kB, it is saved as `og-image.jpg`
 instead, with a quality that fits the limit if possible.
 
-Taking the screenshot requires Playwright and a browser. Install Playwright with
-the `screenshot` extra:
-
-```sh
-pip install 'piacere[screenshot]'
-```
-
-Chrome or Edge is used if you have it installed. Otherwise, run
-`playwright install chromium` to install a browser.
+Taking the screenshot requires the `screenshot` extra and a browser, see
+[Installation](#installation).

@@ -22,7 +22,7 @@
   </style>
   <defs>
     <clipPath id="card">
-      <rect width="100" height="100" rx="16"/>
+      <rect width="100" height="100" rx="{{ 0 if full_bleed else 16 }}"/>
     </clipPath>
     <filter id="filter" filterUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="shapes"/>
@@ -46,5 +46,7 @@
       {% endfor %}
     </g>
   </g>
+  {% if not full_bleed %}
   <rect class="border" x="2" y="2" width="96" height="96" rx="14"/>
+  {% endif %}
 </svg>

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- PNG versions of generated, emoji, and SVG favicons: `favicon-32x32.png` and
+  `apple-touch-icon.png`. Creating them requires the `screenshot` extra.
+- Image dimensions, Twitter card type, and canonical URL in the metadata of pages
+  that have `og.url` configured.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

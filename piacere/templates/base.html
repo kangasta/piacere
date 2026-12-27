@@ -12,11 +12,21 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ site.og.url }}">
   <meta property="og:image" content="{{ og_image }}">
+  {% if og_image_size %}
+  <meta property="og:image:width" content="{{ og_image_size[0] }}">
+  <meta property="og:image:height" content="{{ og_image_size[1] }}">
+  {% endif %}
   {% if site.description %}
   <meta property="og:description" content="{{ site.description | replace('\n', ' ') }}">
   {% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="{{ site.og.url }}">
   {% endif %}
-  <link rel="icon" href="{{ favicon_url }}">
+  {% if has_png_icons %}
+  <link rel="icon" href="favicon-32x32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  {% endif %}
+  <link rel="icon" href="{{ favicon_url }}"{% if favicon_url == "favicon.svg" %} type="image/svg+xml"{% endif %}>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>

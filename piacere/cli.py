@@ -64,7 +64,12 @@ def _create_parser() -> argparse.ArgumentParser:
 
 
 def _build(args: argparse.Namespace) -> None:
-    paths = build_site(load_site(args.config), args.config.parent, args.output)
+    paths = build_site(
+        load_site(args.config),
+        args.config.parent,
+        args.output,
+        render_images=True,
+    )
     print(f"Site written to {args.output}:")
     sizes = [_format_size(path.stat().st_size) for path in paths]
     name_width = max(len(path.name) for path in paths)
