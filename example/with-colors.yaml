@@ -13,7 +13,7 @@ cards:
         target: https://example.com/recipes
       - title: Email
         target: mailto:erika@example.com
-theme:
+colors:
   # The first color is used in light mode and the second in dark mode.
   foreground: "light-dark(#1b2b22, #e8f2ec)"
   background: "light-dark(#e6f2ec, #0d1f17)"

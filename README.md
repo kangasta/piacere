@@ -59,8 +59,8 @@ cards:
 | `photo` | no | Path relative to the YAML file, or an `http(s)` URL. A placeholder image is shown if not set |
 | `favicon` | no | Emoji, path relative to the YAML file, or an `http(s)` URL. Defaults to 🌊 |
 | `description` | no | Plain text; line breaks are kept |
-| `background` | no | Page background, see [Background](#background). Generated from the theme colors by default |
-| `theme` | no | Theme colors, see [Theme](#theme) |
+| `background` | no | Page background, see [Background](#background). Generated from the page colors by default |
+| `colors` | no | Page colors, see [Colors](#colors) |
 | `cards` | no | List of cards to show below the basic details, see [Cards](#cards) |
 
 ### Cards
@@ -88,12 +88,12 @@ Image paths are relative to the YAML file. Links open in a new tab like in links
 cards. Headings are rendered one level lower, because the site title is the main
 heading of the page. HTML tags are shown as text.
 
-### Theme
+### Colors
 
-See [with-theme.yaml](example/with-theme.yaml) for a complete example.
+See [with-colors.yaml](example/with-colors.yaml) for a complete example.
 
 ```yaml
-theme:
+colors:
   foreground: "#3b2f2a"
   background: "#f4ece2"
   accent: "#a8452c"
@@ -119,7 +119,7 @@ background, either set both of them or define a color for both modes with
 
 ### Background
 
-By default, the page background is an SVG image with random shapes in the theme
+By default, the page background is an SVG image with random shapes in the page
 colors. The shapes depend on the `title`, so they stay the same between builds.
 To get different shapes, use `shapes` with any number or text as a seed:
 
@@ -129,7 +129,7 @@ background: shapes(1234)
 
 You can also replace the shapes with an image or any value of the CSS
 [background](https://developer.mozilla.org/en-US/docs/Web/CSS/background)
-property. To use only the background color of the theme, set it to `none`.
+property. To use only the background color, set it to `none`.
 
 ```yaml
 background: beach.jpg
@@ -147,7 +147,7 @@ background:
 
 Images are paths relative to the YAML file, or `http(s)` URLs, and they are
 scaled to cover the whole page. A value that ends with a file extension is
-handled as an image. As with theme colors, use quotes around values that contain
+handled as an image. As with `colors`, use quotes around values that contain
 `#`.
 
 The cards are slightly transparent. They are more solid on top of images and CSS
