@@ -90,9 +90,9 @@ def _gradient(rng: random.Random) -> Gradient:
 
 
 def _color(rng: random.Random, low: int, high: int) -> str:
-    """Return the primary background tinted with another theme color."""
-    tint = rng.choice(("accent", "accent", "foreground-secondary"))
+    """Return the background color tinted with another theme color."""
+    tint = rng.choice(("accent", "accent", "foreground-muted"))
     return (
         f"color-mix(in srgb, var(--{tint}) {rng.randint(low, high)}%, "
-        "var(--background-primary))"
+        "var(--background))"
     )

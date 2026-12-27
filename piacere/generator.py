@@ -81,7 +81,7 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
 def _theme_css(theme: Theme) -> str:
     """Return CSS that overrides the default colors with the theme colors."""
     variables = [
-        f"  --{name.replace('_', '-')}: {color};\n"
+        f"  --{name}: {color};\n"
         for name, color in asdict(theme).items()
         if color
     ]

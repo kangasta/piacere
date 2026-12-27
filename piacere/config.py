@@ -35,10 +35,8 @@ class Link:
 class Theme:
     """Theme colors as CSS values. None keeps the default color."""
 
-    foreground_primary: str | None = None
-    foreground_secondary: str | None = None
-    background_primary: str | None = None
-    background_secondary: str | None = None
+    foreground: str | None = None
+    background: str | None = None
     accent: str | None = None
 
 
@@ -123,18 +121,9 @@ def _parse_link(data: Any, where: str) -> Link:
 def _parse_theme(data: Any) -> Theme:
     if data is None:
         return Theme()
-    _check_fields(data, {"foreground", "background", "accent"}, "theme")
-
-    colors = {"accent": _color(data, "accent", "theme.")}
-    for group in ("foreground", "background"):
-        values = data.get(group)
-        if values is None:
-            continue
-        where = f"theme.{group}"
-        _check_fields(values, {"primary", "secondary"}, where)
-        for shade in ("primary", "secondary"):
-            colors[f"{group}_{shade}"] = _color(values, shade, f"{where}.")
-    return Theme(**colors)
+    colors = ("foreground", "background", "accent")
+    _check_fields(data, set(colors), "theme")
+    return Theme(**{name: _color(data, name, "theme.") for name in colors})
 
 
 def _parse_background(data: dict) -> Background:

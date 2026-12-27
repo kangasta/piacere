@@ -125,8 +125,8 @@ class BuildSiteTest(TempDirTestCase):
         default = (self.path / "style.css").read_text(encoding="utf-8")
 
         theme = {
-            "foreground": {"primary": "#123", "secondary": "rgb(1 2 3 / 50%)"},
-            "background": {"secondary": "light-dark(white, #000000)"},
+            "foreground": "rgb(1 2 3 / 50%)",
+            "background": "light-dark(white, #000000)",
             "accent": "tomato",
         }
         self.build(parse_site({"title": "Alex", "theme": theme}))
@@ -135,9 +135,8 @@ class BuildSiteTest(TempDirTestCase):
         self.assertEqual(
             css.removeprefix(default),
             "\n:root {\n"
-            "  --foreground-primary: #123;\n"
-            "  --foreground-secondary: rgb(1 2 3 / 50%);\n"
-            "  --background-secondary: light-dark(white, #000000);\n"
+            "  --foreground: rgb(1 2 3 / 50%);\n"
+            "  --background: light-dark(white, #000000);\n"
             "  --accent: tomato;\n"
             "}\n",
         )
@@ -300,7 +299,7 @@ class ParseSiteTest(unittest.TestCase):
         for theme, message in (
             ("blue", "theme: expected a mapping"),
             ({"text": "red"}, r"theme: unknown field\(s\): text"),
-            ({"background": "red"}, "theme.background: expected a mapping"),
+            ({"background": {"primary": "red"}}, "theme.background: expected"),
             ({"accent": None}, "theme.accent: .*empty.*Use quotes"),
             ({"accent": "light-dark(#fff,"}, "theme.accent: not a valid"),
             ({"accent": "#12"}, "theme.accent: not a valid color"),

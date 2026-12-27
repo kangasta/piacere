@@ -65,32 +65,27 @@ See [with-theme.yaml](example/with-theme.yaml) for a complete example.
 
 ```yaml
 theme:
-  foreground:
-    primary: "#3b2f2a"
-    secondary: "#75655c"
-  background:
-    primary: "#f4ece2"
-    secondary: "#fffaf3"
+  foreground: "#3b2f2a"
+  background: "#f4ece2"
   accent: "#a8452c"
 ```
 
 | Field | Used for |
 | --- | --- |
-| `foreground.primary` | Title and subtitle |
-| `foreground.secondary` | Descriptions and icons |
-| `background.primary` | Page, mixed with other colors in the generated background |
-| `background.secondary` | Card background |
+| `foreground` | Text |
+| `background` | Page and cards |
 | `accent` | Link titles, and hover and focus styles |
 
-All fields are optional. Borders and the placeholder image use colors mixed from
-the theme colors.
+All fields are optional. Other colors are calculated from these: for example,
+descriptions use a softer shade of the foreground and cards a lighter shade of
+the background.
 
 Colors can be hex values, names, or CSS color functions. Use quotes around
 values that contain `#`, as it starts a comment in YAML otherwise.
 
 The default colors follow the visitor's light or dark mode setting, but a
-configured color is used in both modes. If you change foreground or background
-colors, either set all four of them or define a color for both modes with
+configured color is used in both modes. If you change the foreground or
+background, either set both of them or define a color for both modes with
 `light-dark`, e.g. `"light-dark(#fffaf3, #2a211c)"`.
 
 ### Background
