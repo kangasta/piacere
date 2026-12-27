@@ -48,6 +48,7 @@ class BuildSiteTest(TempDirTestCase):
             )
         )
 
+        self.assertIn("<title>Alex, Developer</title>", html)
         self.assertIn("<h1>Alex</h1>", html)
         self.assertIn('<p class="subtitle">Developer</p>', html)
         self.assertIn('<p class="description">Likes coffee</p>', html)
@@ -60,6 +61,7 @@ class BuildSiteTest(TempDirTestCase):
     def test_only_title_is_required(self):
         html = self.build(parse_site({"title": "Alex"}))
 
+        self.assertIn("<title>Alex</title>", html)
         self.assertNotIn("<img", html)
         self.assertIn('<svg class="photo placeholder"', html)
         self.assertNotIn("subtitle", html)
@@ -434,7 +436,7 @@ class OpenGraphTest(TempDirTestCase):
             description="Likes\ncoffee",
         )
 
-        self.assert_property(html, "title", "A &amp; B")
+        self.assert_property(html, "title", "A &amp; B, Developer")
         self.assert_property(html, "type", "website")
         self.assert_property(html, "url", "https://example.com/me")
         self.assert_property(html, "description", "Likes coffee")
@@ -466,12 +468,16 @@ class OpenGraphTest(TempDirTestCase):
                 html = self.build({"url": page, "image": configured})
                 self.assert_property(html, "image", expected)
 
-    def test_description_defaults_to_subtitle(self):
+    def test_optional_fields_are_left_out(self):
         og = {"url": "https://a.example", "image": "https://a.example/b.png"}
 
-        self.assertNotIn("og:description", self.build(og))
+        html = self.build(og)
+        self.assert_property(html, "title", "A &amp; B")
+        self.assertNotIn("og:description", html)
+
         html = self.build(og, subtitle="Developer")
-        self.assert_property(html, "description", "Developer")
+        self.assert_property(html, "title", "A &amp; B, Developer")
+        self.assertNotIn("og:description", html)
 
     def test_default_image_is_screenshot(self):
         self.build({"url": "https://a.example"}, background="none")

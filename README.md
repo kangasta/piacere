@@ -69,7 +69,7 @@ cards:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `title` | yes | Heading and page title, e.g. your name |
+| `title` | yes | Heading, e.g. your name. Also used as the page title, together with the subtitle |
 | `subtitle` | no | Short line below the title |
 | `photo` | no | Path relative to the YAML file, or an `http(s)` URL. A placeholder image is shown if not set |
 | `favicon` | no | Emoji, path relative to the YAML file, an `http(s)` URL, or generated waves, see [Favicon](#favicon). Defaults to `waves()` |
@@ -118,7 +118,7 @@ colors:
 | --- | --- |
 | `foreground` | Text |
 | `background` | Page and cards |
-| `accent` | Link titles, hover and focus styles, and the default favicon |
+| `accent` | Link titles, hover and focus styles, the default favicon, and a slight tint in the title and subtitle |
 
 All fields are optional. Other colors are calculated from these: for example,
 descriptions use a softer shade of the foreground and cards a lighter shade of
@@ -199,8 +199,8 @@ og:
 | `url` | no | Public `http(s)` URL of the page. The metadata is only added if this is set |
 | `image` | no | Path relative to the YAML file, an `http(s)` URL, or a [screenshot](#screenshot). Defaults to `screenshot(light)` |
 
-The title and description are the same as on the page. If there is no
-description, the subtitle is used instead.
+The title is the page title, e.g. `Max Mustermann, Barista`, and the description
+is the same as on the page.
 
 To use your own image, prefer a PNG or JPEG of 1200x630 pixels.
 

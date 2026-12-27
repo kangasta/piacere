@@ -91,6 +91,11 @@ class Site:
     credit: bool = True
     og: OpenGraph | None = None
 
+    @property
+    def full_title(self) -> str:
+        """Title for browser tabs and link previews."""
+        return ", ".join(filter(None, (self.title, self.subtitle)))
+
 
 def load_site(path: Path) -> Site:
     try:
