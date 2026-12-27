@@ -15,10 +15,10 @@ from markupsafe import Markup
 from piacere.background import GeneratedBackground, generate_background
 from piacere.config import (
     Background,
+    Colors,
     ConfigError,
     MarkdownCard,
     Site,
-    Theme,
 )
 
 _env = Environment(
@@ -97,7 +97,7 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
     css = files("piacere").joinpath("static/style.css")
     (output_dir / "style.css").write_text(
         css.read_text(encoding="utf-8")
-        + _theme_css(site.theme)
+        + _colors_css(site.colors)
         + background_css,
         encoding="utf-8",
     )
@@ -141,11 +141,11 @@ def _render_markdown(
     return Markup(html), copies
 
 
-def _theme_css(theme: Theme) -> str:
-    """Return CSS that overrides the default colors with the theme colors."""
+def _colors_css(colors: Colors) -> str:
+    """Return CSS that replaces the default colors with configured ones."""
     variables = [
         f"  --{name}: {color};\n"
-        for name, color in asdict(theme).items()
+        for name, color in asdict(colors).items()
         if color
     ]
     if not variables:

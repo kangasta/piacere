@@ -184,16 +184,16 @@ class BuildSiteTest(TempDirTestCase):
                 with self.assertRaisesRegex(ConfigError, message):
                     self.build(Site(title="Alex", favicon=favicon))
 
-    def test_theme_overrides_default_colors(self):
+    def test_overrides_default_colors(self):
         self.build(Site(title="Alex"))
         default = (self.path / "style.css").read_text(encoding="utf-8")
 
-        theme = {
+        colors = {
             "foreground": "rgb(1 2 3 / 50%)",
             "background": "light-dark(white, #000000)",
             "accent": "tomato",
         }
-        self.build(parse_site({"title": "Alex", "theme": theme}))
+        self.build(parse_site({"title": "Alex", "colors": colors}))
         css = (self.path / "style.css").read_text(encoding="utf-8")
 
         self.assertEqual(
@@ -321,7 +321,7 @@ class BackgroundTest(TempDirTestCase):
         self.assertNotIn('<svg class="background background-desktop"', html)
         self.assertEqual(css.count("--page-background:"), 1)
 
-    def test_none_uses_theme_background_color(self):
+    def test_none_uses_only_background_color(self):
         html, css = self.build(background="none")
 
         self.assertNotIn('<svg class="background', html)
@@ -373,17 +373,17 @@ class ParseSiteTest(unittest.TestCase):
             ),
         ):
             cases.append(({"title": "A", "cards": [card]}, message))
-        for theme, message in (
-            ("blue", "theme: expected a mapping"),
-            ({"text": "red"}, r"theme: unknown field\(s\): text"),
-            ({"background": {"primary": "red"}}, "theme.background: expected"),
-            ({"accent": None}, "theme.accent: .*empty.*Use quotes"),
-            ({"accent": "light-dark(#fff,"}, "theme.accent: not a valid"),
-            ({"accent": "#12"}, "theme.accent: not a valid color"),
-            ({"accent": "red; }"}, "theme.accent: not a valid color"),
-            ({"accent": "rgb((1)"}, "theme.accent: not a valid color"),
+        for colors, message in (
+            ("blue", "colors: expected a mapping"),
+            ({"text": "red"}, r"colors: unknown field\(s\): text"),
+            ({"background": {"primary": "red"}}, "colors.background: expect"),
+            ({"accent": None}, "colors.accent: .*empty.*Use quotes"),
+            ({"accent": "light-dark(#fff,"}, "colors.accent: not a valid"),
+            ({"accent": "#12"}, "colors.accent: not a valid color"),
+            ({"accent": "red; }"}, "colors.accent: not a valid color"),
+            ({"accent": "rgb((1)"}, "colors.accent: not a valid color"),
         ):
-            cases.append(({"title": "A", "theme": theme}, message))
+            cases.append(({"title": "A", "colors": colors}, message))
         for data, message in cases:
             with self.subTest(data=data):
                 with self.assertRaisesRegex(ConfigError, message):
@@ -395,7 +395,7 @@ class BuildCommandTest(TempDirTestCase):
         common = {"index.html", "style.css", "favicon.svg"}
         for name, files in (
             ("with-photo", common | {"photo.svg"}),
-            ("with-theme", common),
+            ("with-colors", common),
         ):
             with self.subTest(name=name):
                 config = EXAMPLES / f"{name}.yaml"

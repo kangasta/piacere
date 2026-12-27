@@ -129,7 +129,7 @@ def _gradient(rng: random.Random) -> Gradient:
 
 
 def _color(rng: random.Random, low: int, high: int) -> str:
-    """Return the background color tinted with another theme color."""
+    """Return the background color tinted with another page color."""
     tint = rng.choice(("accent", "accent", "foreground-muted"))
     return (
         f"color-mix(in srgb, var(--{tint}) {rng.randint(low, high)}%, "

@@ -47,8 +47,8 @@ Card = LinksCard | MarkdownCard
 
 
 @dataclass(frozen=True)
-class Theme:
-    """Theme colors as CSS values. None keeps the default color."""
+class Colors:
+    """Page colors as CSS values. None keeps the default color."""
 
     foreground: str | None = None
     background: str | None = None
@@ -74,7 +74,7 @@ class Site:
     description: str | None = None
     cards: tuple[Card, ...] = ()
     favicon: str = DEFAULT_FAVICON
-    theme: Theme = Theme()
+    colors: Colors = Colors()
     background: Background = Background()
 
 
@@ -98,7 +98,7 @@ def parse_site(data: Any) -> Site:
             "description",
             "cards",
             "favicon",
-            "theme",
+            "colors",
             "background",
         },
         "site",
@@ -114,7 +114,7 @@ def parse_site(data: Any) -> Site:
             for i, card in enumerate(_list(data, "cards"))
         ),
         favicon=_text(data, "favicon") or DEFAULT_FAVICON,
-        theme=_parse_theme(data.get("theme")),
+        colors=_parse_colors(data.get("colors")),
         background=_parse_background(data),
     )
 
@@ -152,12 +152,12 @@ def _parse_link(data: Any, where: str) -> Link:
     )
 
 
-def _parse_theme(data: Any) -> Theme:
+def _parse_colors(data: Any) -> Colors:
     if data is None:
-        return Theme()
-    colors = ("foreground", "background", "accent")
-    _check_fields(data, set(colors), "theme")
-    return Theme(**{name: _color(data, name, "theme.") for name in colors})
+        return Colors()
+    names = ("foreground", "background", "accent")
+    _check_fields(data, set(names), "colors")
+    return Colors(**{name: _color(data, name, "colors.") for name in names})
 
 
 def _parse_background(data: dict) -> Background:
