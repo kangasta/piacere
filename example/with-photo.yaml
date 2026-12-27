@@ -4,12 +4,24 @@ photo: photo.svg
 favicon: ☕
 description: I like latte art, long walks, and good coffee.
 background: shapes(dfsva)
-links:
-  - title: Coffee guide
-    description: Brewing tips and favorite beans
-    target: https://example.com/coffee
-  - title: Photos
-    description: Pictures from my travels
-    target: https://example.com/photos
-  - title: Email
-    target: mailto:max@example.com
+cards:
+  - type: markdown
+    content: |
+      # About me
+
+      I have been making coffee since 2015. My favorites are:
+
+      - **Cortado**, for busy mornings
+      - **Pour-over**, for slow Sundays
+
+      Come say hi at the [coffee bar](https://example.com/bar)!
+  - type: links
+    links:
+      - title: Coffee guide
+        description: Brewing tips and favorite beans
+        target: https://example.com/coffee
+      - title: Photos
+        description: Pictures from my travels
+        target: https://example.com/photos
+      - title: Email
+        target: mailto:max@example.com

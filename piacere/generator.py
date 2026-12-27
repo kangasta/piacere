@@ -6,11 +6,20 @@ import unicodedata
 from dataclasses import asdict
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import unquote
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
+from markdown_it import MarkdownIt
+from markupsafe import Markup
 
 from piacere.background import GeneratedBackground, generate_background
-from piacere.config import Background, ConfigError, Site, Theme
+from piacere.config import (
+    Background,
+    ConfigError,
+    MarkdownCard,
+    Site,
+    Theme,
+)
 
 _env = Environment(
     loader=PackageLoader("piacere"),
@@ -18,6 +27,11 @@ _env = Environment(
     undefined=StrictUndefined,
     trim_blocks=True,
     lstrip_blocks=True,
+)
+
+# HTML in the content is shown as text, like in the other fields
+_markdown = MarkdownIt("commonmark", {"html": False}).enable(
+    ["strikethrough", "table"]
 )
 
 _IMAGE = re.compile(r"https?://.*|.*\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
@@ -51,8 +65,20 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
         site.background, source_dir
     )
 
+    cards = []
+    card_files = {}
+    for i, card in enumerate(site.cards, start=1):
+        content = None
+        if isinstance(card, MarkdownCard):
+            content, images = _render_markdown(
+                card.content, f"card-{i}", source_dir
+            )
+            card_files |= images
+        cards.append((card, content))
+
     html = _env.get_template("index.html").render(
         site=site,
+        cards=cards,
         photo_url=photo_url,
         favicon_url=favicon_url,
         backgrounds=backgrounds,
@@ -63,7 +89,7 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
         shutil.copyfile(photo_source, output_dir / photo_url)
     if favicon_source:
         shutil.copyfile(favicon_source, output_dir / favicon_url)
-    for name, source in background_files.items():
+    for name, source in (background_files | card_files).items():
         shutil.copyfile(source, output_dir / name)
     if favicon_emoji:
         svg = _env.get_template("favicon.svg").render(emoji=favicon_emoji)
@@ -76,6 +102,43 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
         encoding="utf-8",
     )
     (output_dir / "index.html").write_text(html, encoding="utf-8")
+
+
+def _opens_in_new_tab(target: str) -> bool:
+    return not target.lower().startswith(("mailto:", "tel:", "#"))
+
+
+_env.tests["opened_in_new_tab"] = _opens_in_new_tab
+
+
+def _render_markdown(
+    content: str, name: str, source_dir: Path
+) -> tuple[Markup, dict[str, Path]]:
+    """Return the content as HTML, and the images to copy by output name."""
+    copies = {}
+    image_count = 0
+    tokens = _markdown.parse(content)
+    for token in tokens:
+        if token.type in ("heading_open", "heading_close"):
+            # The site title is the only first level heading
+            token.tag = f"h{min(int(token.tag[1]) + 1, 6)}"
+        for child in token.children or ():
+            if child.type == "link_open":
+                if _opens_in_new_tab(child.attrs["href"]):
+                    child.attrs |= {"target": "_blank", "rel": "noopener"}
+            elif child.type == "image":
+                image_count += 1
+                path = child.attrs["src"]
+                if not path.lower().startswith(("http://", "https://")):
+                    path = unquote(path)
+                source, url = _resolve_image(
+                    f"{name}-image-{image_count}", path, source_dir
+                )
+                if source:
+                    copies[url] = source
+                child.attrs["src"] = url or ""
+    html = _markdown.renderer.render(tokens, _markdown.options, {})
+    return Markup(html), copies
 
 
 def _theme_css(theme: Theme) -> str:

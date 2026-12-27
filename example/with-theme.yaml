@@ -2,15 +2,17 @@ title: Erika Mustermann
 subtitle: Gardener
 favicon: 🌿
 description: I grow vegetables, herbs, and the occasional prize-winning pumpkin.
-links:
-  - title: Garden diary
-    description: What is growing right now
-    target: https://example.com/diary
-  - title: Recipes
-    description: What to do with all the zucchini
-    target: https://example.com/recipes
-  - title: Email
-    target: mailto:erika@example.com
+cards:
+  - type: links
+    links:
+      - title: Garden diary
+        description: What is growing right now
+        target: https://example.com/diary
+      - title: Recipes
+        description: What to do with all the zucchini
+        target: https://example.com/recipes
+      - title: Email
+        target: mailto:erika@example.com
 theme:
   # The first color is used in light mode and the second in dark mode.
   foreground: "light-dark(#1b2b22, #e8f2ec)"

@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 
@@ -32,6 +32,21 @@ class Link:
 
 
 @dataclass(frozen=True)
+class LinksCard:
+    type: ClassVar[str] = "links"
+    links: tuple[Link, ...]
+
+
+@dataclass(frozen=True)
+class MarkdownCard:
+    type: ClassVar[str] = "markdown"
+    content: str
+
+
+Card = LinksCard | MarkdownCard
+
+
+@dataclass(frozen=True)
 class Theme:
     """Theme colors as CSS values. None keeps the default color."""
 
@@ -57,7 +72,7 @@ class Site:
     subtitle: str | None = None
     photo: str | None = None
     description: str | None = None
-    links: tuple[Link, ...] = ()
+    cards: tuple[Card, ...] = ()
     favicon: str = DEFAULT_FAVICON
     theme: Theme = Theme()
     background: Background = Background()
@@ -81,7 +96,7 @@ def parse_site(data: Any) -> Site:
             "subtitle",
             "photo",
             "description",
-            "links",
+            "cards",
             "favicon",
             "theme",
             "background",
@@ -89,23 +104,42 @@ def parse_site(data: Any) -> Site:
         "site",
     )
 
-    links = data.get("links")
-    if links is None:
-        links = []
-    if not isinstance(links, list):
-        raise ConfigError("links: expected a list")
-
     return Site(
         title=_text(data, "title", required=True),
         subtitle=_text(data, "subtitle"),
         photo=_text(data, "photo"),
         description=_text(data, "description"),
-        links=tuple(
-            _parse_link(link, f"links[{i}]") for i, link in enumerate(links)
+        cards=tuple(
+            _parse_card(card, f"cards[{i}]")
+            for i, card in enumerate(_list(data, "cards"))
         ),
         favicon=_text(data, "favicon") or DEFAULT_FAVICON,
         theme=_parse_theme(data.get("theme")),
         background=_parse_background(data),
+    )
+
+
+def _parse_card(data: Any, where: str) -> Card:
+    if not isinstance(data, dict):
+        raise ConfigError(f"{where}: expected a mapping")
+    prefix = f"{where}."
+    card_type = _text(data, "type", prefix, required=True)
+    if card_type == LinksCard.type:
+        _check_fields(data, {"type", "links"}, where)
+        links = _list(data, "links", prefix, required=True)
+        return LinksCard(
+            links=tuple(
+                _parse_link(link, f"{prefix}links[{i}]")
+                for i, link in enumerate(links)
+            )
+        )
+    if card_type == MarkdownCard.type:
+        _check_fields(data, {"type", "content"}, where)
+        return MarkdownCard(
+            content=_text(data, "content", prefix, required=True)
+        )
+    raise ConfigError(
+        f"{prefix}type: expected links or markdown, got {card_type}"
     )
 
 
@@ -170,6 +204,19 @@ def _check_fields(data: Any, allowed: set[str], where: str) -> None:
     unknown = sorted(str(key) for key in data if key not in allowed)
     if unknown:
         raise ConfigError(f"{where}: unknown field(s): {', '.join(unknown)}")
+
+
+def _list(
+    data: dict, field: str, prefix: str = "", required: bool = False
+) -> list:
+    value = data.get(field)
+    if value is not None and not isinstance(value, list):
+        raise ConfigError(f"{prefix}{field}: expected a list")
+    if required and not value:
+        raise ConfigError(
+            f"{prefix}{field}: required field is missing or empty"
+        )
+    return value or []
 
 
 def _text(
