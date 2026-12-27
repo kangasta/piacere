@@ -45,6 +45,12 @@ class PreviewServerTest(unittest.TestCase):
         self.config.write_text("title: After")
         self.assertIn("<h1>After</h1>", get(f"{self.url}/?refresh"))
 
+    def test_does_not_take_screenshots(self):
+        self.config.write_text("title: A\nog:\n  url: https://a.example")
+        with patch("piacere.generator.take_screenshot") as screenshot:
+            self.assertIn("https://a.example/og-image.png", get(self.url))
+        screenshot.assert_not_called()
+
     def test_shows_config_errors_and_recovers(self):
         self.config.write_text("titl: Oops")
         with self.assertRaises(HTTPError) as context:

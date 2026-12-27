@@ -2,11 +2,12 @@
 
 import re
 import shutil
+import tempfile
 import unicodedata
 from dataclasses import asdict
 from importlib.resources import files
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin, urlsplit
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 from markdown_it import MarkdownIt
@@ -20,6 +21,7 @@ from piacere.config import (
     MarkdownCard,
     Site,
 )
+from piacere.screenshot import take_screenshot
 
 _env = Environment(
     loader=PackageLoader("piacere"),
@@ -40,6 +42,9 @@ _IMAGE = re.compile(r"https?://.*|.*\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
 _GENERATED = re.compile(r"(valley|waves)\(([^()]*)\)", re.IGNORECASE)
 _DEFAULT_BACKGROUNDS = {"mobile": "waves()", "desktop": "valley()"}
 
+# Output name of the default Open Graph image
+_SCREENSHOT = "og-image.png"
+
 # Media queries for the displays, with same break point as in style.css
 _MEDIA = {
     "": "all",
@@ -48,10 +53,13 @@ _MEDIA = {
 }
 
 
-def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
+def build_site(
+    site: Site, source_dir: Path, output_dir: Path, screenshot: bool = True
+) -> None:
     """Write the site to output_dir.
 
-    Local image paths are relative to source_dir.
+    Local image paths are relative to source_dir. If screenshot is False, the
+    default Open Graph image is not created.
     """
     photo_source, photo_url = _resolve_image("photo", site.photo, source_dir)
     favicon_emoji = site.favicon if _is_emoji(site.favicon) else None
@@ -78,19 +86,38 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
             card_files |= images
         cards.append((card, content))
 
+    og_source, og_image = None, None
+    if site.og:
+        og_source, og_image = _resolve_image(
+            "og-image", site.og.image, source_dir
+        )
+        og_image = _absolute_url(site.og.url, og_image or _SCREENSHOT)
+
     html = _env.get_template("index.html").render(
         site=site,
         cards=cards,
         photo_url=photo_url,
         favicon_url=favicon_url,
         backgrounds=backgrounds,
+        og_image=og_image,
     )
+
+    preview = None
+    if screenshot and site.og and not site.og.image:
+        # Use a temporary copy to not write anything if this fails
+        with tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir:
+            build_site(site, source_dir, Path(temp_dir), screenshot=False)
+            preview = take_screenshot(Path(temp_dir) / "index.html")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     if photo_source:
         shutil.copyfile(photo_source, output_dir / photo_url)
     if favicon_source:
         shutil.copyfile(favicon_source, output_dir / favicon_url)
+    if og_source:
+        shutil.copyfile(og_source, output_dir / Path(og_image).name)
+    if preview:
+        (output_dir / _SCREENSHOT).write_bytes(preview)
     for name, source in (background_files | card_files).items():
         shutil.copyfile(source, output_dir / name)
     if favicon_emoji:
@@ -228,6 +255,17 @@ def _resolve_image(
     if not source.is_file():
         raise ConfigError(f"{field}: file not found: {source}")
     return source, f"{field}{source.suffix.lower()}"
+
+
+def _absolute_url(page_url: str, url: str) -> str:
+    """Resolve a URL used in the page, as Open Graph needs absolute URLs."""
+    parts = urlsplit(page_url)
+    path = parts.path
+    if "." not in path.rpartition("/")[2]:
+        # The page is index.html of a directory, also without the last slash
+        path = f"{path.rstrip('/')}/"
+    base = parts._replace(path=path, query="", fragment="").geturl()
+    return urljoin(base, url)
 
 
 def _is_emoji(value: str) -> bool:

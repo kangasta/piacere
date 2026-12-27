@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - "Created with piacere" text in the page footer. Set `credit: false` to hide it.
+- Open Graph metadata for link previews with the `og` field. A screenshot of the
+  basic details is used as the image by default, which requires the new
+  `screenshot` extra.
 
 ## [0.1.1] - 2026-12-27
 
