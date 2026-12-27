@@ -3,6 +3,7 @@ import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from importlib import metadata
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 from xml.etree import ElementTree
@@ -730,6 +731,41 @@ class ParseSiteTest(unittest.TestCase):
             with self.subTest(data=data):
                 with self.assertRaisesRegex(ConfigError, message):
                     parse_site(data)
+
+
+class VersionCommandTest(unittest.TestCase):
+    def run_command(self):
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(main(["version"]), 0)
+        version, empty, title, *lines = stdout.getvalue().splitlines()
+        self.assertEqual((empty, title), ("", "Dependencies:"))
+        for line in lines:
+            self.assertRegex(line, r"^  \w")
+        return version, dict(line.split(maxsplit=1) for line in lines)
+
+    def test_prints_versions(self):
+        version, versions = self.run_command()
+
+        self.assertRegex(version, r"^\d+\.\d+")
+        self.assertEqual(
+            list(versions),
+            ["Jinja2", "markdown-it-py", "PyYAML", "playwright", "Python"],
+        )
+        for name, version in versions.items():
+            with self.subTest(name=name):
+                self.assertRegex(version, r"^\d+\.\d+")
+
+    def test_missing_optional_dependency(self):
+        def version(name):
+            if name == "playwright":
+                raise metadata.PackageNotFoundError(name)
+            return "1.0"
+
+        with patch("piacere.cli.metadata.version", version):
+            piacere_version, versions = self.run_command()
+        self.assertEqual(versions["playwright"], "N/A (not installed)")
+        self.assertEqual(piacere_version, "1.0")
 
 
 class BuildCommandTest(TempDirTestCase):

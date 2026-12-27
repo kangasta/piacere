@@ -56,6 +56,15 @@ to change the address and `--port` to change the port. For example,
 `--bind 0.0.0.0` makes the preview available to other devices on your network,
 such as a phone.
 
+### Version
+
+```sh
+piacere version
+```
+
+This prints the versions of piacere, its key dependencies, and Python. Include
+them when reporting a problem.
+
 ## Configuration
 
 ```yaml

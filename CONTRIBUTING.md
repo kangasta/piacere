@@ -19,8 +19,10 @@ source .venv/bin/activate
 pip install -e '.[dev]'
 ```
 
-Changes to the code take effect without installing the project again. Activate
-the virtual environment again in each new terminal.
+Changes to the code take effect without installing the project again. However,
+`piacere version` shows the version from the last installation, so run the last
+command again after the version changes. Activate the virtual environment again in
+each new terminal.
 
 To try out your changes, preview one of the example sites:
 
