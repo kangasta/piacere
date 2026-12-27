@@ -1,13 +1,18 @@
 """Command line interface."""
 
 import argparse
+import platform
 import sys
 from collections.abc import Sequence
+from importlib import metadata
 from pathlib import Path
 
 from piacere.config import ConfigError, load_site
 from piacere.dev import serve
 from piacere.generator import build_site
+
+# Playwright is optional
+_DEPENDENCIES = ("Jinja2", "markdown-it-py", "PyYAML", "playwright")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -60,6 +65,11 @@ def _create_parser() -> argparse.ArgumentParser:
     )
     dev.set_defaults(run=_dev)
 
+    version = commands.add_parser(
+        "version", help="print versions of piacere and its key dependencies"
+    )
+    version.set_defaults(run=_version)
+
     return parser
 
 
@@ -88,3 +98,19 @@ def _format_size(size: int) -> str:
 
 def _dev(args: argparse.Namespace) -> None:
     serve(args.config, args.bind, args.port)
+
+
+def _version(_: argparse.Namespace) -> None:
+    versions = {name: _package_version(name) for name in _DEPENDENCIES}
+    versions["Python"] = platform.python_version()
+    print(f"{_package_version('piacere')}\n\nDependencies:")
+    width = max(len(name) for name in versions)
+    for name, version in versions.items():
+        print(f"  {name:<{width}}  {version}")
+
+
+def _package_version(name: str) -> str:
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return "N/A (not installed)"
