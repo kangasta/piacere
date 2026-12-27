@@ -28,7 +28,8 @@ Then, build the site:
 piacere build site.yaml
 ```
 
-This writes the site to `public/`. Use `-o` to choose another directory.
+This writes the site to `public/` and lists the written files with their sizes.
+Use `-o` to choose another directory.
 Existing files that the generator does not write are left in place.
 
 ### Preview
@@ -204,8 +205,11 @@ og:
 
 The screenshot shows only the card with the photo and other basic details, like
 an ID card, on top of the desktop background. The card is scaled to fit the
-image, so a short description keeps the text larger. The image is saved as
-`og-image.png` when running `piacere build`, but not in `piacere dev`.
+image, so a short description keeps the text larger.
+
+The image is saved as `og-image.png` when running `piacere build`, but not in
+`piacere dev`. If it would be larger than 475 kB, it is saved as `og-image.jpg`
+instead, with a quality that fits the limit if possible.
 
 Taking the screenshot requires Playwright and a browser. Install Playwright with
 the `screenshot` extra:

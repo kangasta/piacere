@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from piacere.background import generate_background
 from piacere.cli import main
@@ -16,6 +16,7 @@ from piacere.config import (
     parse_site,
 )
 from piacere.generator import build_site
+from piacere.screenshot import _capture
 
 EXAMPLES = Path(__file__).parent.parent / "example"
 
@@ -421,7 +422,8 @@ class OpenGraphTest(TempDirTestCase):
             with (
                 self.subTest(page=page, configured=configured),
                 patch(
-                    "piacere.generator.take_screenshot", return_value=b"png"
+                    "piacere.generator.take_screenshot",
+                    return_value=(".png", b"png"),
                 ),
             ):
                 html = self.build({"url": page, "image": configured})
@@ -435,7 +437,7 @@ class OpenGraphTest(TempDirTestCase):
         self.assert_property(html, "description", "Developer")
 
     def test_default_image_is_screenshot(self):
-        self.build({"url": "https://a.example"})
+        self.build({"url": "https://a.example"}, background="none")
 
         image = (self.path / "public/og-image.png").read_bytes()
         self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
@@ -453,7 +455,8 @@ class OpenGraphTest(TempDirTestCase):
             with (
                 self.subTest(image=image),
                 patch(
-                    "piacere.generator.take_screenshot", return_value=b"png"
+                    "piacere.generator.take_screenshot",
+                    return_value=(".png", b"png"),
                 ) as screenshot,
             ):
                 html = self.build({"url": "https://a.example", "image": image})
@@ -472,7 +475,7 @@ class OpenGraphTest(TempDirTestCase):
         for scheme in ("light", "dark"):
             image = f"screenshot({scheme})"
             self.build({"url": "https://a.example", "image": image})
-            images.append((self.path / "public/og-image.png").read_bytes())
+            images.append((self.path / "public/og-image.jpg").read_bytes())
 
         self.assertFalse(images[0] == images[1], "screenshots are the same")
 
@@ -483,9 +486,33 @@ class OpenGraphTest(TempDirTestCase):
         images = []
         for fields in ({"credit": False}, {"cards": [text, links]}):
             self.build(og, **fields)
-            images.append((self.path / "public/og-image.png").read_bytes())
+            images.append((self.path / "public/og-image.jpg").read_bytes())
 
         self.assertTrue(images[0] == images[1], "screenshots are different")
+
+    def test_large_screenshot_is_saved_as_jpeg(self):
+        html = self.build({"url": "https://a.example"})
+
+        self.assert_property(html, "image", "https://a.example/og-image.jpg")
+        self.assertFalse((self.path / "public/og-image.png").exists())
+        image = (self.path / "public/og-image.jpg").read_bytes()
+        self.assertEqual(image[:3], b"\xff\xd8\xff")
+        self.assertLessEqual(len(image), 475_000)
+
+    def test_screenshot_quality_is_lowered_until_it_fits(self):
+        def page(sizes):
+            return Mock(screenshot=Mock(side_effect=map(bytes, sizes)))
+
+        for sizes, expected in (
+            ([475_000], (".png", 475_000)),
+            ([475_001, 475_000], (".jpg", 475_000)),
+            ([900_000, 700_000, 400_000], (".jpg", 400_000)),
+            # Uses the smallest one if none of them fits
+            ([900_000, 800_000, 700_000, 600_000, 500_000], (".jpg", 500_000)),
+        ):
+            with self.subTest(sizes=sizes):
+                extension, image = _capture(page(sizes))
+                self.assertEqual((extension, len(image)), expected)
 
     def test_missing_playwright_writes_nothing(self):
         with patch.dict("sys.modules", {"playwright.sync_api": None}):
@@ -560,7 +587,7 @@ class BuildCommandTest(TempDirTestCase):
     def test_builds_examples(self):
         common = {"index.html", "style.css", "favicon.svg"}
         for name, files in (
-            ("with-photo", common | {"photo.svg", "og-image.png"}),
+            ("with-photo", common | {"photo.svg", "og-image.jpg"}),
             ("with-colors", common),
         ):
             with self.subTest(name=name):
@@ -572,6 +599,38 @@ class BuildCommandTest(TempDirTestCase):
 
                 self.assertEqual(status, 0)
                 self.assertEqual({p.name for p in output.iterdir()}, files)
+
+    def test_lists_written_files_with_sizes(self):
+        for name, size in (("me.jpg", 1_250_000), ("cat.png", 999)):
+            (self.path / name).write_bytes(b"x" * size)
+        config = self.path / "site.yaml"
+        config.write_text(
+            "title: Alex\nphoto: me.jpg\n"
+            "cards: [{type: markdown, content: '![Cat](cat.png)'}]"
+        )
+        output = self.path / "public"
+        output.mkdir()
+        (output / "other.txt").write_text("Not written by the build")
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            main(["build", str(config), "-o", str(output)])
+
+        title, *lines = stdout.getvalue().splitlines()
+        self.assertEqual(title, f"Site written to {output}:")
+        self.assertEqual(
+            [line.split()[0] for line in lines],
+            [
+                "card-1-image-1.png",
+                "favicon.svg",
+                "index.html",
+                "photo.jpg",
+                "style.css",
+            ],
+        )
+        self.assertRegex(lines[0], r"^  card-1-image-1\.png +999 B$")
+        self.assertRegex(lines[2], r"^  index\.html +\d+\.\d kB$")
+        self.assertRegex(lines[3], r"^  photo\.jpg +1\.2 MB$")
 
     def test_reports_errors(self):
         invalid = self.path / "invalid.yaml"
