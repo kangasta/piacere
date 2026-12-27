@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Image dimensions, Twitter card type, and canonical URL in the metadata of pages
   that have `og.url` configured.
 
+### Changed
+
+- The generated favicon uses lighter shades of the accent color in light mode.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
