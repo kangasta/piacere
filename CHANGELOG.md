@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `piacere version` command for printing the versions of piacere and its key
   dependencies.
+- Messages about starting slow tasks, such as creating the preview image, in
+  `piacere build`.
 
 ## [0.4.0] - 2026-12-28
 

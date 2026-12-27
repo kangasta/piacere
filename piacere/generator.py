@@ -168,6 +168,7 @@ def _render_images(
     browser is an error. The PNG icons are optional.
     """
     images = {}
+    _log.info("Opening browser to create images...")
     try:
         with (
             tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir,
@@ -176,11 +177,13 @@ def _render_images(
             page_dir = Path(temp_dir)
             build_site(site, source_dir, page_dir)
             if color_scheme:
+                _log.info("Creating preview image...")
                 extension, image = take_screenshot(
                     browser, page_dir / "index.html", color_scheme
                 )
                 images[f"og-image{extension}"] = image
             if (page_dir / "favicon.svg").exists():
+                _log.info("Creating PNG versions of the favicon...")
                 images |= _render_icons(browser, site, page_dir)
     except BrowserError as error:
         if color_scheme:
