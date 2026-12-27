@@ -4,14 +4,28 @@ Generate a personal website from a YAML configuration. The output is plain HTML 
 in a centered, mobile-first card layout that follows the visitor's light or dark
 mode setting.
 
-## Usage
+## Installation
 
-Requires Python 3.11 or later.
+Requires Python 3.11 or later. Install the latest version from
+[PyPI](https://pypi.org/project/piacere/) with pip:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -e .
-.venv/bin/piacere build example/with-photo.yaml
+pip install piacere
+```
+
+## Usage
+
+Create a file named `site.yaml`. Only the title is required, see
+[Configuration](#configuration) for the other fields:
+
+```yaml
+title: Max Mustermann
+```
+
+Then, build the site:
+
+```sh
+piacere build site.yaml
 ```
 
 This writes the site to `public/`. Use `-o` to choose another directory.
@@ -20,7 +34,7 @@ Existing files that the generator does not write are left in place.
 ### Preview
 
 ```sh
-.venv/bin/piacere dev example/with-photo.yaml
+piacere dev site.yaml
 ```
 
 This serves the site at <http://127.0.0.1:8000/>. Refresh the page to see
@@ -153,14 +167,3 @@ handled as an image. As with `colors`, use quotes around values that contain
 
 The cards are slightly transparent. They are more solid on top of images and CSS
 values than on top of the generated images, to keep the text readable.
-
-## Development
-
-Install the development dependencies, then run the tests and static analysis:
-
-```sh
-.venv/bin/pip install -e '.[dev]'
-.venv/bin/python -m unittest
-.venv/bin/pycodestyle piacere tests
-.venv/bin/pylint piacere tests
-```
