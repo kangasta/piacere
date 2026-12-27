@@ -158,11 +158,11 @@ values than on top of the generated images, to keep the text readable.
 
 ## Development
 
-Install the development dependencies, then run the tests and check the
-formatting:
+Install the development dependencies, then run the tests and static analysis:
 
 ```sh
 .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m unittest
 .venv/bin/pycodestyle piacere tests
+.venv/bin/pylint piacere tests
 ```
