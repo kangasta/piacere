@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 dependencies = ["Jinja2>=3.1", "markdown-it-py>=3.0", "PyYAML>=6.0"]
 
 [project.optional-dependencies]
-dev = ["pycodestyle>=2.14"]
+dev = ["pycodestyle>=2.14", "pylint>=4.0"]
 
 [project.scripts]
 piacere = "piacere.cli:main"

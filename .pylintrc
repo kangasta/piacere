@@ -1,0 +1,21 @@
+[BASIC]
+good-names=a,b,c,
+           d,e,f,
+           i,j,k,
+           ok,
+           _
+
+[MESSAGES CONTROL]
+disable=all
+enable=E,
+       bad-classmethod-argument,
+       f-string-without-interpolation,
+       inconsistent-return-statements,
+       invalid-name,
+       raise-missing-from,
+       redefined-builtin,
+       unreachable,
+       unused-import,
+       useless-object-inheritance,
+       useless-suppression,
+       wrong-import-order
