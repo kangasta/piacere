@@ -785,11 +785,21 @@ class BuildCommandTest(TempDirTestCase):
                 config = EXAMPLES / f"{name}.yaml"
                 output = self.path / name / "public"
 
-                with redirect_stdout(io.StringIO()):
+                stderr = io.StringIO()
+                with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
                     status = main(["build", str(config), "-o", str(output)])
 
                 self.assertEqual(status, 0)
                 self.assertEqual({p.name for p in output.iterdir()}, files)
+                messages = [
+                    "Opening browser to create images...",
+                    "Creating preview image...",
+                    "Creating PNG versions of the favicon...",
+                    "",
+                ]
+                if "og-image.jpg" not in files:
+                    del messages[1]
+                self.assertEqual(stderr.getvalue().splitlines(), messages)
 
     def test_lists_written_files_with_sizes(self):
         for name, size in (("me.jpg", 1_250_000), ("cat.png", 999)):
@@ -804,7 +814,7 @@ class BuildCommandTest(TempDirTestCase):
         (output / "other.txt").write_text("Not written by the build")
 
         stdout = io.StringIO()
-        with redirect_stdout(stdout):
+        with redirect_stdout(stdout), redirect_stderr(io.StringIO()):
             main(["build", str(config), "-o", str(output)])
 
         title, *lines = stdout.getvalue().splitlines()
@@ -824,6 +834,18 @@ class BuildCommandTest(TempDirTestCase):
         self.assertRegex(lines[1], r"^  card-1-image-1\.png +999 B$")
         self.assertRegex(lines[4], r"^  index\.html +\d+\.\d kB$")
         self.assertRegex(lines[5], r"^  photo\.jpg +1\.2 MB$")
+
+    def test_no_messages_without_slow_tasks(self):
+        (self.path / "me.png").write_bytes(b"image")
+        config = self.path / "site.yaml"
+        config.write_text("title: Alex\nfavicon: me.png")
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            main(["build", str(config), "-o", str(self.path / "public")])
+
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertTrue(stdout.getvalue().startswith("Site written to"))
 
     def test_reports_errors(self):
         invalid = self.path / "invalid.yaml"

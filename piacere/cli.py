@@ -1,6 +1,7 @@
 """Command line interface."""
 
 import argparse
+import logging
 import platform
 import sys
 from collections.abc import Sequence
@@ -13,6 +14,16 @@ from piacere.generator import build_site
 
 # Playwright is optional
 _DEPENDENCIES = ("Jinja2", "markdown-it-py", "PyYAML", "playwright")
+
+
+class _LogHandler(logging.StreamHandler):
+    """Write messages to stderr and remember if there were any."""
+
+    used = False
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.used = True
+        super().emit(record)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -74,12 +85,21 @@ def _create_parser() -> argparse.ArgumentParser:
 
 
 def _build(args: argparse.Namespace) -> None:
+    # Show progress in stderr. Only warnings are shown from other packages.
+    log_handler = _LogHandler()
+    logging.basicConfig(
+        format="%(message)s", handlers=[log_handler], force=True
+    )
+    logging.getLogger("piacere").setLevel(logging.INFO)
+
     paths = build_site(
         load_site(args.config),
         args.config.parent,
         args.output,
         render_images=True,
     )
+    if log_handler.used:
+        print(file=sys.stderr, flush=True)
     print(f"Site written to {args.output}:")
     sizes = [_format_size(path.stat().st_size) for path in paths]
     name_width = max(len(path.name) for path in paths)
