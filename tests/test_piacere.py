@@ -8,7 +8,7 @@ from piacere.cli import main
 from piacere.config import ConfigError, Link, Site, parse_site
 from piacere.generator import build_site
 
-EXAMPLE = Path(__file__).parent.parent / "example" / "site.yaml"
+EXAMPLES = Path(__file__).parent.parent / "example"
 
 
 class TempDirTestCase(unittest.TestCase):
@@ -22,6 +22,28 @@ class BuildSiteTest(TempDirTestCase):
     def build(self, site):
         build_site(site, self.path, self.path)
         return (self.path / "index.html").read_text(encoding="utf-8")
+
+    def test_renders_all_fields(self):
+        (self.path / "me.JPG").write_bytes(b"image")
+        link = Link("Photos", "https://example.com/photos", "From my travels")
+        html = self.build(
+            Site(
+                title="Alex",
+                subtitle="Developer",
+                photo="me.JPG",
+                description="Likes coffee",
+                links=(link,),
+            )
+        )
+
+        self.assertIn("<h1>Alex</h1>", html)
+        self.assertIn('<p class="subtitle">Developer</p>', html)
+        self.assertIn('<p class="description">Likes coffee</p>', html)
+        self.assertIn('src="photo.jpg"', html)
+        self.assertEqual((self.path / "photo.jpg").read_bytes(), b"image")
+        self.assertIn('href="https://example.com/photos"', html)
+        self.assertIn('<span class="link-title">Photos</span>', html)
+        self.assertIn('<span class="description">From my travels</span>', html)
 
     def test_only_title_is_required(self):
         html = self.build(parse_site({"title": "Alex"}))
@@ -97,6 +119,28 @@ class BuildSiteTest(TempDirTestCase):
                 with self.assertRaisesRegex(ConfigError, message):
                     self.build(Site(title="Alex", favicon=favicon))
 
+    def test_theme_overrides_default_colors(self):
+        self.build(Site(title="Alex"))
+        default = (self.path / "style.css").read_text(encoding="utf-8")
+
+        theme = {
+            "foreground": {"primary": "#123", "secondary": "rgb(1 2 3 / 50%)"},
+            "background": {"secondary": "light-dark(white, #000000)"},
+            "accent": "tomato",
+        }
+        self.build(parse_site({"title": "Alex", "theme": theme}))
+        css = (self.path / "style.css").read_text(encoding="utf-8")
+
+        self.assertEqual(
+            css.removeprefix(default),
+            "\n:root {\n"
+            "  --foreground-primary: #123;\n"
+            "  --foreground-secondary: rgb(1 2 3 / 50%);\n"
+            "  --background-secondary: light-dark(white, #000000);\n"
+            "  --accent: tomato;\n"
+            "}\n",
+        )
+
     def test_missing_photo_writes_nothing(self):
         output = self.path / "public"
         with self.assertRaisesRegex(ConfigError, "photo: file not found"):
@@ -121,6 +165,17 @@ class ParseSiteTest(unittest.TestCase):
                 r"links\[0\]\.target: required",
             ),
         ]
+        for theme, message in (
+            ("blue", "theme: expected a mapping"),
+            ({"text": "red"}, r"theme: unknown field\(s\): text"),
+            ({"background": "red"}, "theme.background: expected a mapping"),
+            ({"accent": None}, "theme.accent: .*empty.*Use quotes"),
+            ({"accent": "light-dark(#fff,"}, "theme.accent: not a valid"),
+            ({"accent": "#12"}, "theme.accent: not a valid color"),
+            ({"accent": "red; }"}, "theme.accent: not a valid color"),
+            ({"accent": "rgb((1)"}, "theme.accent: not a valid color"),
+        ):
+            cases.append(({"title": "A", "theme": theme}, message))
         for data, message in cases:
             with self.subTest(data=data):
                 with self.assertRaisesRegex(ConfigError, message):
@@ -128,23 +183,21 @@ class ParseSiteTest(unittest.TestCase):
 
 
 class BuildCommandTest(TempDirTestCase):
-    def test_builds_example(self):
-        output = self.path / "nested" / "public"
+    def test_builds_examples(self):
+        common = {"index.html", "style.css", "favicon.svg"}
+        for name, files in (
+            ("with-photo", common | {"photo.svg"}),
+            ("with-theme", common),
+        ):
+            with self.subTest(name=name):
+                config = EXAMPLES / f"{name}.yaml"
+                output = self.path / name / "public"
 
-        with redirect_stdout(io.StringIO()):
-            status = main(["build", str(EXAMPLE), "-o", str(output)])
-        self.assertEqual(status, 0)
+                with redirect_stdout(io.StringIO()):
+                    status = main(["build", str(config), "-o", str(output)])
 
-        self.assertEqual(
-            {path.name for path in output.iterdir()},
-            {"index.html", "style.css", "photo.svg", "favicon.svg"},
-        )
-        html = (output / "index.html").read_text(encoding="utf-8")
-        self.assertIn("<h1>Alex Example</h1>", html)
-        self.assertIn('<p class="subtitle">Software developer</p>', html)
-        self.assertIn('src="photo.svg"', html)
-        self.assertIn('href="https://github.com/"', html)
-        self.assertIn("Pictures from my travels", html)
+                self.assertEqual(status, 0)
+                self.assertEqual({p.name for p in output.iterdir()}, files)
 
     def test_reports_errors(self):
         invalid = self.path / "invalid.yaml"

@@ -1,5 +1,6 @@
 """Load and validate the site configuration."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,14 @@ from typing import Any
 import yaml
 
 DEFAULT_FAVICON = "🌊"
+
+# Hex color, color name, or color function, such as rgb() or light-dark()
+_COLOR = re.compile(
+    r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})"
+    r"|[a-z]+"
+    r"|[a-z-]+\([\w\s.,%/#()+-]*\)",
+    re.IGNORECASE,
+)
 
 
 class ConfigError(Exception):
@@ -21,6 +30,17 @@ class Link:
 
 
 @dataclass(frozen=True)
+class Theme:
+    """Theme colors as CSS values. None keeps the default color."""
+
+    foreground_primary: str | None = None
+    foreground_secondary: str | None = None
+    background_primary: str | None = None
+    background_secondary: str | None = None
+    accent: str | None = None
+
+
+@dataclass(frozen=True)
 class Site:
     title: str
     subtitle: str | None = None
@@ -28,6 +48,7 @@ class Site:
     description: str | None = None
     links: tuple[Link, ...] = ()
     favicon: str = DEFAULT_FAVICON
+    theme: Theme = Theme()
 
 
 def load_site(path: Path) -> Site:
@@ -43,7 +64,15 @@ def load_site(path: Path) -> Site:
 def parse_site(data: Any) -> Site:
     _check_fields(
         data,
-        {"title", "subtitle", "photo", "description", "links", "favicon"},
+        {
+            "title",
+            "subtitle",
+            "photo",
+            "description",
+            "links",
+            "favicon",
+            "theme",
+        },
         "site",
     )
 
@@ -62,6 +91,7 @@ def parse_site(data: Any) -> Site:
             _parse_link(link, f"links[{i}]") for i, link in enumerate(links)
         ),
         favicon=_text(data, "favicon") or DEFAULT_FAVICON,
+        theme=_parse_theme(data.get("theme")),
     )
 
 
@@ -72,6 +102,40 @@ def _parse_link(data: Any, where: str) -> Link:
         target=_text(data, "target", f"{where}.", required=True),
         description=_text(data, "description", f"{where}."),
     )
+
+
+def _parse_theme(data: Any) -> Theme:
+    if data is None:
+        return Theme()
+    _check_fields(data, {"foreground", "background", "accent"}, "theme")
+
+    colors = {"accent": _color(data, "accent", "theme.")}
+    for group in ("foreground", "background"):
+        values = data.get(group)
+        if values is None:
+            continue
+        where = f"theme.{group}"
+        _check_fields(values, {"primary", "secondary"}, where)
+        for shade in ("primary", "secondary"):
+            colors[f"{group}_{shade}"] = _color(values, shade, f"{where}.")
+    return Theme(**colors)
+
+
+def _color(data: dict, field: str, prefix: str) -> str | None:
+    if field not in data:
+        return None
+    value = _text(data, field, prefix)
+    if (
+        value is None
+        or not _COLOR.fullmatch(value)
+        or value.count("(") != value.count(")")
+    ):
+        # In YAML, an unquoted # starts a comment and cuts the value short.
+        raise ConfigError(
+            f"{prefix}{field}: not a valid color: {value or '(empty)'}. "
+            'Use quotes around colors that contain #, e.g. "#1f5fbf"'
+        )
+    return value
 
 
 def _check_fields(data: Any, allowed: set[str], where: str) -> None:

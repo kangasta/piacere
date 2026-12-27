@@ -28,7 +28,9 @@ def _create_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True, metavar="command")
 
     build = commands.add_parser("build", help="write the site to a directory")
-    build.add_argument("config", type=Path, help="path to the YAML configuration")
+    build.add_argument(
+        "config", type=Path, help="path to the YAML configuration"
+    )
     build.add_argument(
         "-o",
         "--output",
@@ -39,7 +41,9 @@ def _create_parser() -> argparse.ArgumentParser:
     build.set_defaults(run=_build)
 
     dev = commands.add_parser("dev", help="preview the site locally")
-    dev.add_argument("config", type=Path, help="path to the YAML configuration")
+    dev.add_argument(
+        "config", type=Path, help="path to the YAML configuration"
+    )
     dev.add_argument(
         "-b",
         "--bind",
