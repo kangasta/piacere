@@ -72,7 +72,7 @@ cards:
 | `title` | yes | Heading and page title, e.g. your name |
 | `subtitle` | no | Short line below the title |
 | `photo` | no | Path relative to the YAML file, or an `http(s)` URL. A placeholder image is shown if not set |
-| `favicon` | no | Emoji, path relative to the YAML file, or an `http(s)` URL. Defaults to 🌊 |
+| `favicon` | no | Emoji, path relative to the YAML file, an `http(s)` URL, or generated waves, see [Favicon](#favicon). Defaults to `waves()` |
 | `description` | no | Plain text; line breaks are kept |
 | `background` | no | Page background, see [Background](#background). Generated from the page colors by default |
 | `colors` | no | Page colors, see [Colors](#colors) |
@@ -118,7 +118,7 @@ colors:
 | --- | --- |
 | `foreground` | Text |
 | `background` | Page and cards |
-| `accent` | Link titles, and hover and focus styles |
+| `accent` | Link titles, hover and focus styles, and the default favicon |
 
 All fields are optional. Other colors are calculated from these: for example,
 descriptions use a softer shade of the foreground and cards a lighter shade of
@@ -131,6 +131,18 @@ The default colors follow the visitor's light or dark mode setting, but a
 configured color is used in both modes. If you change the foreground or
 background, either set both of them or define a color for both modes with
 `light-dark`, e.g. `"light-dark(#fffaf3, #2a211c)"`.
+
+### Favicon
+
+By default, the favicon is an image of random waves drawn in the accent color. The
+waves depend on the `title`, so they stay the same between builds. To get
+different waves, add any number or text as a seed:
+
+```yaml
+favicon: waves(1234)
+```
+
+You can also use an emoji or your own image instead.
 
 ### Background
 

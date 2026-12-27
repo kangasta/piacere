@@ -8,8 +8,6 @@ from urllib.parse import urlsplit
 
 import yaml
 
-DEFAULT_FAVICON = "🌊"
-
 _QUOTE_HINT = 'Use quotes around colors that contain #, e.g. "#1f5fbf"'
 
 # Hex color, color name, or color function, such as rgb() or light-dark()
@@ -87,7 +85,7 @@ class Site:
     photo: str | None = None
     description: str | None = None
     cards: tuple[Card, ...] = ()
-    favicon: str = DEFAULT_FAVICON
+    favicon: str | None = None
     colors: Colors = Colors()
     background: Background = Background()
     credit: bool = True
@@ -131,7 +129,7 @@ def parse_site(data: Any) -> Site:
             _parse_card(card, f"cards[{i}]")
             for i, card in enumerate(_list(data, "cards"))
         ),
-        favicon=_text(data, "favicon") or DEFAULT_FAVICON,
+        favicon=_text(data, "favicon"),
         colors=_parse_colors(data.get("colors")),
         background=_parse_background(data),
         credit=_parse_credit(data),

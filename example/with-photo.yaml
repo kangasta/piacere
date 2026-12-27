@@ -1,7 +1,6 @@
 title: Max Mustermann
 subtitle: Barista
 photo: photo.svg
-favicon: ☕
 description: I like latte art, long walks, and good coffee.
 cards:
   - type: markdown
