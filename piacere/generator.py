@@ -1,5 +1,6 @@
 """Render a site into a directory of static files."""
 
+import re
 import shutil
 import unicodedata
 from dataclasses import asdict
@@ -8,7 +9,8 @@ from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
-from piacere.config import ConfigError, Site, Theme
+from piacere.background import GeneratedBackground, generate_background
+from piacere.config import Background, ConfigError, Site, Theme
 
 _env = Environment(
     loader=PackageLoader("piacere"),
@@ -17,6 +19,17 @@ _env = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
+
+_IMAGE = re.compile(r"https?://.*|.*\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
+
+_SHAPES = re.compile(r"shapes\(([^()]*)\)", re.IGNORECASE)
+
+# Media queries for the displays, with same break point as in style.css
+_MEDIA = {
+    "": "all",
+    "mobile": "not all and (min-width: 40rem)",
+    "desktop": "(min-width: 40rem)",
+}
 
 
 def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
@@ -33,8 +46,16 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
             "favicon", site.favicon, source_dir
         )
 
+    backgrounds = _generate_backgrounds(site)
+    background_files, background_css = _resolve_background(
+        site.background, source_dir
+    )
+
     html = _env.get_template("index.html").render(
-        site=site, photo_url=photo_url, favicon_url=favicon_url
+        site=site,
+        photo_url=photo_url,
+        favicon_url=favicon_url,
+        backgrounds=backgrounds,
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -42,12 +63,16 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
         shutil.copyfile(photo_source, output_dir / photo_url)
     if favicon_source:
         shutil.copyfile(favicon_source, output_dir / favicon_url)
+    for name, source in background_files.items():
+        shutil.copyfile(source, output_dir / name)
     if favicon_emoji:
         svg = _env.get_template("favicon.svg").render(emoji=favicon_emoji)
         (output_dir / favicon_url).write_text(svg, encoding="utf-8")
     css = files("piacere").joinpath("static/style.css")
     (output_dir / "style.css").write_text(
-        css.read_text(encoding="utf-8") + _theme_css(site.theme),
+        css.read_text(encoding="utf-8")
+        + _theme_css(site.theme)
+        + background_css,
         encoding="utf-8",
     )
     (output_dir / "index.html").write_text(html, encoding="utf-8")
@@ -63,6 +88,66 @@ def _theme_css(theme: Theme) -> str:
     if not variables:
         return ""
     return "\n:root {\n" + "".join(variables) + "}\n"
+
+
+def _generate_backgrounds(site: Site) -> list[GeneratedBackground]:
+    """Generate shapes for the displays that do not use other background."""
+    backgrounds = []
+    for name, value in asdict(site.background).items():
+        shapes = _SHAPES.fullmatch(value or "shapes()")
+        if shapes:
+            seed = shapes[1].strip()
+            seed = f"{site.title}:{seed}" if seed else site.title
+            backgrounds.append(generate_background(name, seed))
+    return backgrounds
+
+
+def _resolve_background(
+    background: Background, source_dir: Path
+) -> tuple[dict[str, Path], str]:
+    """Return the files to copy by output name, and CSS for the background."""
+    values = asdict(background)
+    if background.mobile == background.desktop:
+        values = {"": background.mobile}
+
+    copies = {}
+    css = ""
+    for name, value in values.items():
+        if value is None or value == "none" or _SHAPES.fullmatch(value):
+            continue
+
+        field = f"background-{name}" if name else "background"
+        if _IMAGE.fullmatch(value):
+            source, url = _resolve_image(field, value, source_dir)
+            if source:
+                copies[url] = source
+            url = url.replace("\\", "%5C").replace('"', "%22")
+            value = f'url("{url}") center / cover no-repeat'
+        else:
+            _check_css_value(field, value)
+        css += (
+            f"\n@media {_MEDIA[name]} {{\n  :root {{\n"
+            f"    --page-background: {value};\n"
+            "    --card-opacity: var(--custom-background-card-opacity);\n"
+            "    --card-brightness: "
+            "var(--custom-background-card-brightness);\n"
+            "  }\n}\n"
+        )
+    return copies, css
+
+
+def _check_css_value(field: str, value: str) -> None:
+    """Check that the value does not break the rest of the stylesheet."""
+    if (
+        re.search(r"[;{}\\]|/\*", value)
+        or value.count("(") != value.count(")")
+        or value.count('"') % 2
+        or value.count("'") % 2
+    ):
+        raise ConfigError(
+            f"{field}: not an image path or a valid CSS value: {value}. "
+            "Use quotes around values that contain #"
+        )
 
 
 def _resolve_image(

@@ -3,6 +3,7 @@ subtitle: Barista
 photo: photo.svg
 favicon: ☕
 description: I like latte art, long walks, and good coffee.
+background: shapes(dfsva)
 links:
   - title: Coffee guide
     description: Brewing tips and favorite beans

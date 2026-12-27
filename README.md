@@ -52,6 +52,7 @@ links:
 | `photo` | no | Path relative to the YAML file, or an `http(s)` URL. A placeholder image is shown if not set |
 | `favicon` | no | Emoji, path relative to the YAML file, or an `http(s)` URL. Defaults to 🌊 |
 | `description` | no | Plain text; line breaks are kept |
+| `background` | no | Page background, see [Background](#background). Generated from the theme colors by default |
 | `theme` | no | Theme colors, see [Theme](#theme) |
 | `links` | no | List of links, shown in one card |
 | `links[].title` | yes | |
@@ -77,7 +78,7 @@ theme:
 | --- | --- |
 | `foreground.primary` | Title and subtitle |
 | `foreground.secondary` | Descriptions and icons |
-| `background.primary` | Page background |
+| `background.primary` | Page, mixed with other colors in the generated background |
 | `background.secondary` | Card background |
 | `accent` | Link titles, and hover and focus styles |
 
@@ -91,6 +92,42 @@ The default colors follow the visitor's light or dark mode setting, but a
 configured color is used in both modes. If you change foreground or background
 colors, either set all four of them or define a color for both modes with
 `light-dark`, e.g. `"light-dark(#fffaf3, #2a211c)"`.
+
+### Background
+
+By default, the page background is an SVG image with random shapes in the theme
+colors. The shapes depend on the `title`, so they stay the same between builds.
+To get different shapes, use `shapes` with any number or text as a seed:
+
+```yaml
+background: shapes(1234)
+```
+
+You can also replace the shapes with an image or any value of the CSS
+[background](https://developer.mozilla.org/en-US/docs/Web/CSS/background)
+property. To use only the background color of the theme, set it to `none`.
+
+```yaml
+background: beach.jpg
+```
+
+To use different backgrounds on narrow and wide displays, define `mobile` and
+`desktop` separately. If one of them is not defined, it uses the generated
+background.
+
+```yaml
+background:
+  mobile: "linear-gradient(#a8452c, #f4ece2)"
+  desktop: beach.jpg
+```
+
+Images are paths relative to the YAML file, or `http(s)` URLs, and they are
+scaled to cover the whole page. A value that ends with a file extension is
+handled as an image. As with theme colors, use quotes around values that contain
+`#`.
+
+The cards are slightly transparent. They are more solid on top of images and CSS
+values than on top of the generated shapes, to keep the text readable.
 
 ## Development
 

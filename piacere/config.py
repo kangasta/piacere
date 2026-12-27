@@ -9,6 +9,8 @@ import yaml
 
 DEFAULT_FAVICON = "🌊"
 
+_QUOTE_HINT = 'Use quotes around colors that contain #, e.g. "#1f5fbf"'
+
 # Hex color, color name, or color function, such as rgb() or light-dark()
 _COLOR = re.compile(
     r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})"
@@ -41,6 +43,17 @@ class Theme:
 
 
 @dataclass(frozen=True)
+class Background:
+    """Image paths, URLs, CSS values, or shapes(seed) for generated shapes.
+
+    None is the same as shapes().
+    """
+
+    mobile: str | None = None
+    desktop: str | None = None
+
+
+@dataclass(frozen=True)
 class Site:
     title: str
     subtitle: str | None = None
@@ -49,6 +62,7 @@ class Site:
     links: tuple[Link, ...] = ()
     favicon: str = DEFAULT_FAVICON
     theme: Theme = Theme()
+    background: Background = Background()
 
 
 def load_site(path: Path) -> Site:
@@ -72,6 +86,7 @@ def parse_site(data: Any) -> Site:
             "links",
             "favicon",
             "theme",
+            "background",
         },
         "site",
     )
@@ -92,6 +107,7 @@ def parse_site(data: Any) -> Site:
         ),
         favicon=_text(data, "favicon") or DEFAULT_FAVICON,
         theme=_parse_theme(data.get("theme")),
+        background=_parse_background(data),
     )
 
 
@@ -121,6 +137,27 @@ def _parse_theme(data: Any) -> Theme:
     return Theme(**colors)
 
 
+def _parse_background(data: dict) -> Background:
+    values = data.get("background")
+    if isinstance(values, dict):
+        _check_fields(values, {"mobile", "desktop"}, "background")
+        return Background(
+            mobile=_background(values, "mobile", "background."),
+            desktop=_background(values, "desktop", "background."),
+        )
+    value = _background(data, "background")
+    return Background(mobile=value, desktop=value)
+
+
+def _background(data: dict, field: str, prefix: str = "") -> str | None:
+    if field not in data:
+        return None
+    value = _text(data, field, prefix)
+    if value is None:
+        raise ConfigError(f"{prefix}{field}: value is empty. {_QUOTE_HINT}")
+    return value
+
+
 def _color(data: dict, field: str, prefix: str) -> str | None:
     if field not in data:
         return None
@@ -133,7 +170,7 @@ def _color(data: dict, field: str, prefix: str) -> str | None:
         # In YAML, an unquoted # starts a comment and cuts the value short.
         raise ConfigError(
             f"{prefix}{field}: not a valid color: {value or '(empty)'}. "
-            'Use quotes around colors that contain #, e.g. "#1f5fbf"'
+            f"{_QUOTE_HINT}"
         )
     return value
 
