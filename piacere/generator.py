@@ -2,12 +2,13 @@
 
 import shutil
 import unicodedata
+from dataclasses import asdict
 from importlib.resources import files
 from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
-from piacere.config import ConfigError, Site
+from piacere.config import ConfigError, Site, Theme
 
 _env = Environment(
     loader=PackageLoader("piacere"),
@@ -44,9 +45,24 @@ def build_site(site: Site, source_dir: Path, output_dir: Path) -> None:
     if favicon_emoji:
         svg = _env.get_template("favicon.svg").render(emoji=favicon_emoji)
         (output_dir / favicon_url).write_text(svg, encoding="utf-8")
-    css = files("piacere").joinpath("static/style.css").read_bytes()
-    (output_dir / "style.css").write_bytes(css)
+    css = files("piacere").joinpath("static/style.css")
+    (output_dir / "style.css").write_text(
+        css.read_text(encoding="utf-8") + _theme_css(site.theme),
+        encoding="utf-8",
+    )
     (output_dir / "index.html").write_text(html, encoding="utf-8")
+
+
+def _theme_css(theme: Theme) -> str:
+    """Return CSS that overrides the default colors with the theme colors."""
+    variables = [
+        f"  --{name.replace('_', '-')}: {color};\n"
+        for name, color in asdict(theme).items()
+        if color
+    ]
+    if not variables:
+        return ""
+    return "\n:root {\n" + "".join(variables) + "}\n"
 
 
 def _resolve_image(
