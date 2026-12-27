@@ -64,8 +64,21 @@ def _create_parser() -> argparse.ArgumentParser:
 
 
 def _build(args: argparse.Namespace) -> None:
-    build_site(load_site(args.config), args.config.parent, args.output)
-    print(f"Site written to {args.output / 'index.html'}")
+    paths = build_site(load_site(args.config), args.config.parent, args.output)
+    print(f"Site written to {args.output}:")
+    sizes = [_format_size(path.stat().st_size) for path in paths]
+    name_width = max(len(path.name) for path in paths)
+    size_width = max(len(size) for size in sizes)
+    for path, size in zip(paths, sizes):
+        print(f"  {path.name:<{name_width}}  {size:>{size_width}}")
+
+
+def _format_size(size: int) -> str:
+    if size < 1000:
+        return f"{size} B"
+    if size < 999_950:
+        return f"{size / 1000:.1f} kB"
+    return f"{size / 1_000_000:.1f} MB"
 
 
 def _dev(args: argparse.Namespace) -> None:

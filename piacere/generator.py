@@ -44,7 +44,6 @@ _DEFAULT_BACKGROUNDS = {"mobile": "waves()", "desktop": "valley()"}
 
 # Screenshot of the page as the Open Graph image, with an optional color scheme
 _SCREENSHOT = re.compile(r"screenshot\(([^()]*)\)", re.IGNORECASE)
-_SCREENSHOT_NAME = "og-image.png"
 
 # Media queries for the displays, with same break point as in style.css
 _MEDIA = {
@@ -56,8 +55,8 @@ _MEDIA = {
 
 def build_site(
     site: Site, source_dir: Path, output_dir: Path, screenshot: bool = True
-) -> None:
-    """Write the site to output_dir.
+) -> list[Path]:
+    """Write the site to output_dir and return the written files.
 
     Local image paths are relative to source_dir. If screenshot is False, a
     screenshot is not taken for the Open Graph image.
@@ -87,15 +86,22 @@ def build_site(
             card_files |= images
         cards.append((card, content))
 
-    og_source, og_image = None, None
+    og_source, og_name, preview = None, None, None
     color_scheme = _screenshot_color_scheme(site)
-    if site.og:
-        og_image = _SCREENSHOT_NAME
-        if not color_scheme:
-            og_source, og_image = _resolve_image(
-                "og-image", site.og.image, source_dir
-            )
-        og_image = _absolute_url(site.og.url, og_image)
+    if color_scheme:
+        og_name = "og-image.png"
+        if screenshot:
+            # Use a temporary copy to not write anything if this fails
+            with tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir:
+                build_site(site, source_dir, Path(temp_dir), screenshot=False)
+                extension, preview = take_screenshot(
+                    Path(temp_dir) / "index.html", color_scheme
+                )
+            og_name = f"og-image{extension}"
+    elif site.og:
+        og_source, og_name = _resolve_image(
+            "og-image", site.og.image, source_dir
+        )
 
     html = _env.get_template("index.html").render(
         site=site,
@@ -103,40 +109,38 @@ def build_site(
         photo_url=photo_url,
         favicon_url=favicon_url,
         backgrounds=backgrounds,
-        og_image=og_image,
+        og_image=_absolute_url(site.og.url, og_name) if site.og else None,
     )
 
-    preview = None
-    if screenshot and color_scheme:
-        # Use a temporary copy to not write anything if this fails
-        with tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir:
-            build_site(site, source_dir, Path(temp_dir), screenshot=False)
-            preview = take_screenshot(
-                Path(temp_dir) / "index.html", color_scheme
-            )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
+    copied = background_files | card_files
     if photo_source:
-        shutil.copyfile(photo_source, output_dir / photo_url)
+        copied[photo_url] = photo_source
     if favicon_source:
-        shutil.copyfile(favicon_source, output_dir / favicon_url)
+        copied[favicon_url] = favicon_source
     if og_source:
-        shutil.copyfile(og_source, output_dir / Path(og_image).name)
-    if preview:
-        (output_dir / _SCREENSHOT_NAME).write_bytes(preview)
-    for name, source in (background_files | card_files).items():
-        shutil.copyfile(source, output_dir / name)
+        copied[og_name] = og_source
+
+    css = files("piacere").joinpath("static/style.css")
+    created = {
+        "index.html": html.encode(),
+        "style.css": (
+            css.read_text(encoding="utf-8")
+            + _colors_css(site.colors)
+            + background_css
+        ).encode(),
+    }
     if favicon_emoji:
         svg = _env.get_template("favicon.svg").render(emoji=favicon_emoji)
-        (output_dir / favicon_url).write_text(svg, encoding="utf-8")
-    css = files("piacere").joinpath("static/style.css")
-    (output_dir / "style.css").write_text(
-        css.read_text(encoding="utf-8")
-        + _colors_css(site.colors)
-        + background_css,
-        encoding="utf-8",
-    )
-    (output_dir / "index.html").write_text(html, encoding="utf-8")
+        created[favicon_url] = svg.encode()
+    if preview:
+        created[og_name] = preview
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name, source in copied.items():
+        shutil.copyfile(source, output_dir / name)
+    for name, content in created.items():
+        (output_dir / name).write_bytes(content)
+    return [output_dir / name for name in sorted(copied | created)]
 
 
 def _opens_in_new_tab(target: str) -> bool:
