@@ -24,6 +24,13 @@
   --width: 26rem;
   --gap: 0.75rem;
   --card-padding: 1rem 1.25rem;
+  --card-opacity: 60%;
+  --card-blur: 1rem;
+  --card-brightness: 1.05;
+  /* Keep text readable on custom backgrounds, which can have any colors. */
+  --custom-background-card-opacity: 88%;
+  --custom-background-card-brightness: 1.2;
+  --card-shadow: 0 0.25rem 1.5rem rgb(0 0 0 / 25%);
   --radius: 0.5rem;
   --font: system-ui, sans-serif;
 }
@@ -35,6 +42,9 @@
     --background-primary: #14171b;
     --background-secondary: #1e2227;
     --accent: #8ab8ff;
+    --card-brightness: 0.9;
+    --custom-background-card-brightness: 0.7;
+    --card-shadow: 0 0.25rem 1.5rem rgb(0 0 0 / 60%);
   }
 }
 
@@ -44,12 +54,37 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--background-primary);
+}
+
 body {
   margin: 0;
-  background: var(--background-primary);
   color: var(--foreground-primary);
   font-family: var(--font);
   line-height: 1.5;
+}
+
+/* Fixed layers instead of background-attachment, which iOS does not support. */
+body::before,
+.background {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  will-change: transform;
+}
+
+body::before {
+  content: "";
+  background: var(--page-background, none);
+}
+
+.background-desktop {
+  display: none;
 }
 
 main {
@@ -65,7 +100,15 @@ main {
   padding: var(--card-padding);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--background-secondary);
+  background: color-mix(
+    in srgb,
+    var(--background-secondary) var(--card-opacity),
+    transparent
+  );
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: blur(var(--card-blur))
+    brightness(var(--card-brightness));
+  backdrop-filter: blur(var(--card-blur)) brightness(var(--card-brightness));
   overflow-wrap: anywhere;
 }
 
@@ -191,6 +234,14 @@ h1 {
 @media (min-width: 40rem) {
   :root {
     --width: 50rem;
+  }
+
+  .background-mobile {
+    display: none;
+  }
+
+  .background-desktop {
+    display: block;
   }
 
   main {

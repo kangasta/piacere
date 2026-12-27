@@ -11,6 +11,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  {% for background in backgrounds %}
+  {% include "background.svg" %}
+
+  {% endfor %}
   <main>
     {% block content %}{% endblock %}
   </main>

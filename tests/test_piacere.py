@@ -4,6 +4,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from piacere.background import generate_background
 from piacere.cli import main
 from piacere.config import ConfigError, Link, Site, parse_site
 from piacere.generator import build_site
@@ -146,6 +147,137 @@ class BuildSiteTest(TempDirTestCase):
         with self.assertRaisesRegex(ConfigError, "photo: file not found"):
             build_site(Site(title="Alex", photo="nope.jpg"), self.path, output)
         self.assertFalse(output.exists())
+
+
+class BackgroundTest(TempDirTestCase):
+    def build(self, **fields):
+        site = parse_site({"title": "Alex", **fields})
+        build_site(site, self.path, self.path / "public")
+        return tuple(
+            (self.path / "public" / name).read_text(encoding="utf-8")
+            for name in ("index.html", "style.css")
+        )
+
+    def test_generated_by_default(self):
+        html, css = self.build()
+
+        self.assertIn('<svg class="background background-mobile"', html)
+        self.assertIn('<svg class="background background-desktop"', html)
+        self.assertIn("var(--accent)", html)
+        self.assertNotIn("--page-background:", css)
+
+    def test_generated_depends_only_on_title(self):
+        html, _ = self.build()
+
+        self.assertEqual(self.build(), self.build())
+        self.assertNotEqual(self.build(title="Sam")[0], html)
+        self.assertEqual(
+            generate_background("mobile", "Alex"),
+            generate_background("mobile", "Alex"),
+        )
+        self.assertNotEqual(
+            generate_background("mobile", "Alex"),
+            generate_background("mobile", "Sam"),
+        )
+
+    def test_shapes_with_seed(self):
+        default = self.build()
+        seeded = self.build(background="shapes(1234)")
+
+        self.assertEqual(self.build(background="shapes()"), default)
+        self.assertEqual(self.build(background="shapes( 1234 )"), seeded)
+        self.assertNotEqual(seeded[0], default[0])
+        self.assertNotEqual(self.build(background="shapes(1)"), seeded)
+        self.assertNotEqual(
+            self.build(title="Sam", background="shapes(1234)"), seeded
+        )
+
+    def test_shapes_with_seed_only_for_desktop(self):
+        html, css = self.build(
+            background={"mobile": "tomato", "desktop": "shapes(1234)"}
+        )
+
+        self.assertNotIn('<svg class="background background-mobile"', html)
+        self.assertIn('<svg class="background background-desktop"', html)
+        self.assertIn("--page-background: tomato;", css)
+        self.assertEqual(css.count("--page-background:"), 1)
+
+    def test_same_value_for_mobile_and_desktop(self):
+        (self.path / "beach (1).JPG").write_bytes(b"image")
+        for value, expected in (
+            (
+                "beach (1).JPG",
+                'url("background.jpg") center / cover no-repeat',
+            ),
+            (
+                "https://example.com/bg?size=1",
+                'url("https://example.com/bg?size=1") '
+                "center / cover no-repeat",
+            ),
+            ("linear-gradient(#fff, 50.5%, red)",) * 2,
+            ("#123456",) * 2,
+        ):
+            with self.subTest(value=value):
+                html, css = self.build(background=value)
+
+                self.assertNotIn("<svg class=\"background", html)
+                self.assertIn(
+                    "@media all {\n  :root {\n"
+                    f"    --page-background: {expected};\n"
+                    "    --card-opacity: "
+                    "var(--custom-background-card-opacity);\n",
+                    css,
+                )
+        image = (self.path / "public" / "background.jpg").read_bytes()
+        self.assertEqual(image, b"image")
+
+    def test_different_values_for_mobile_and_desktop(self):
+        (self.path / "wide.png").write_bytes(b"wide")
+        html, css = self.build(
+            background={"mobile": "tomato", "desktop": "wide.png"}
+        )
+
+        self.assertNotIn("<svg class=\"background", html)
+        self.assertIn(
+            "@media not all and (min-width: 40rem) {\n  :root {\n"
+            "    --page-background: tomato;\n",
+            css,
+        )
+        self.assertIn(
+            "@media (min-width: 40rem) {\n  :root {\n"
+            '    --page-background: url("background-desktop.png") ',
+            css,
+        )
+        image = (self.path / "public" / "background-desktop.png").read_bytes()
+        self.assertEqual(image, b"wide")
+
+    def test_missing_value_uses_generated_background(self):
+        html, css = self.build(background={"desktop": "tomato"})
+
+        self.assertIn('<svg class="background background-mobile"', html)
+        self.assertNotIn('<svg class="background background-desktop"', html)
+        self.assertEqual(css.count("--page-background:"), 1)
+
+    def test_none_uses_theme_background_color(self):
+        html, css = self.build(background="none")
+
+        self.assertNotIn('<svg class="background', html)
+        self.assertNotIn("--page-background:", css)
+
+    def test_invalid_values(self):
+        for value, message in (
+            (None, "background: value is empty. Use quotes"),
+            ({"mobile": None}, "background.mobile: value is empty"),
+            ({"tablet": "red"}, r"background: unknown field\(s\): tablet"),
+            (["red"], "background: expected text"),
+            ("nope.png", "background: file not found"),
+            ({"mobile": "nope.png"}, "background-mobile: file not found"),
+            ("linear-gradient(red,", "background: not an image path or a"),
+            ("red; } body { color: red", "background: not an image path or a"),
+        ):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ConfigError, message):
+                    self.build(background=value)
 
 
 class ParseSiteTest(unittest.TestCase):
