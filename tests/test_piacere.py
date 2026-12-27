@@ -234,30 +234,33 @@ class BackgroundTest(TempDirTestCase):
 
         self.assertEqual(self.build(), self.build())
         self.assertNotEqual(self.build(title="Sam")[0], html)
-        self.assertEqual(
-            generate_background("mobile", "Alex"),
-            generate_background("mobile", "Alex"),
-        )
-        self.assertNotEqual(
-            generate_background("mobile", "Alex"),
-            generate_background("mobile", "Sam"),
-        )
 
-    def test_shapes_with_seed(self):
+    def test_valley_with_seed(self):
         default = self.build()
-        seeded = self.build(background="shapes(1234)")
+        seeded = self.build(background="valley(1234)")
 
-        self.assertEqual(self.build(background="shapes()"), default)
-        self.assertEqual(self.build(background="shapes( 1234 )"), seeded)
+        self.assertEqual(self.build(background="valley()"), default)
+        self.assertEqual(self.build(background="valley( 1234 )"), seeded)
         self.assertNotEqual(seeded[0], default[0])
-        self.assertNotEqual(self.build(background="shapes(1)"), seeded)
+        self.assertNotEqual(self.build(background="valley(1)"), seeded)
         self.assertNotEqual(
-            self.build(title="Sam", background="shapes(1234)"), seeded
+            self.build(title="Sam", background="valley(1234)"), seeded
         )
 
-    def test_shapes_with_seed_only_for_desktop(self):
+    def test_hill_gradients_have_same_direction(self):
+        for name in ("mobile", "desktop"):
+            layers = generate_background(name, "Alex").layers
+            slopes = [
+                (layer.end[0] - layer.start[0])
+                / (layer.end[1] - layer.start[1])
+                for layer in layers
+            ]
+            for slope in slopes:
+                self.assertAlmostEqual(slope, slopes[0], delta=0.05)
+
+    def test_valley_with_seed_only_for_desktop(self):
         html, css = self.build(
-            background={"mobile": "tomato", "desktop": "shapes(1234)"}
+            background={"mobile": "tomato", "desktop": "valley(1234)"}
         )
 
         self.assertNotIn('<svg class="background background-mobile"', html)

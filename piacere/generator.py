@@ -36,7 +36,8 @@ _markdown = MarkdownIt("commonmark", {"html": False}).enable(
 
 _IMAGE = re.compile(r"https?://.*|.*\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
 
-_SHAPES = re.compile(r"shapes\(([^()]*)\)", re.IGNORECASE)
+# Generated background with an optional seed
+_VALLEY = re.compile(r"valley\(([^()]*)\)", re.IGNORECASE)
 
 # Media queries for the displays, with same break point as in style.css
 _MEDIA = {
@@ -154,12 +155,12 @@ def _colors_css(colors: Colors) -> str:
 
 
 def _generate_backgrounds(site: Site) -> list[GeneratedBackground]:
-    """Generate shapes for the displays that do not use other background."""
+    """Generate valleys for the displays that do not use other background."""
     backgrounds = []
     for name, value in asdict(site.background).items():
-        shapes = _SHAPES.fullmatch(value or "shapes()")
-        if shapes:
-            seed = shapes[1].strip()
+        valley = _VALLEY.fullmatch(value or "valley()")
+        if valley:
+            seed = valley[1].strip()
             seed = f"{site.title}:{seed}" if seed else site.title
             backgrounds.append(generate_background(name, seed))
     return backgrounds
@@ -176,7 +177,7 @@ def _resolve_background(
     copies = {}
     css = ""
     for name, value in values.items():
-        if value is None or value == "none" or _SHAPES.fullmatch(value):
+        if value in (None, "none") or _VALLEY.fullmatch(value):
             continue
 
         field = f"background-{name}" if name else "background"
