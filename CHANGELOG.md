@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `og-image.png`, to make them smaller.
 - The default favicon is an image of generated waves in the accent color instead
   of 🌊.
+- The title and subtitle have a slight tint of the accent color, and the subtitle
+  is softer than the title.
+- The page title and the Open Graph title include the subtitle, e.g.
+  `Max Mustermann, Barista`. The subtitle is no longer used as the Open Graph
+  description if there is no description.
 
 ## [0.2.0] - 2026-12-27
 
