@@ -12,11 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `screenshot(light)` and `screenshot(dark)` as supported values of `og.image`, to choose
   the color scheme of the screenshot.
 - List of the written files with their sizes in the output of `piacere build`.
+- `waves(seed)` as a supported value of `favicon`, to choose the generated waves.
 
 ### Changed
 
 - Screenshots larger than 475 kB are saved as `og-image.jpg` instead of
   `og-image.png`, to make them smaller.
+- The default favicon is an image of generated waves in the accent color instead
+  of 🌊.
 
 ## [0.2.0] - 2026-12-27
 

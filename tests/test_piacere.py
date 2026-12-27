@@ -1,9 +1,11 @@
 import io
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
+from xml.etree import ElementTree
 
 from piacere.background import generate_background
 from piacere.cli import main
@@ -159,12 +161,47 @@ class BuildSiteTest(TempDirTestCase):
         self.assertIn(f'src="{url}"', html)
         self.assertNotIn("placeholder", html)
 
-    def test_favicon_defaults_to_ocean_emoji(self):
-        html = self.build(parse_site({"title": "Alex"}))
-
+    def build_default_favicon(self, **fields):
+        html = self.build(parse_site({"title": "Alex", **fields}))
         self.assertIn('<link rel="icon" href="favicon.svg">', html)
         svg = (self.path / "favicon.svg").read_text(encoding="utf-8")
-        self.assertIn("🌊", svg)
+        ElementTree.fromstring(svg)
+        return svg
+
+    def test_default_favicon_depends_on_title(self):
+        svg = self.build_default_favicon()
+
+        self.assertEqual(svg.count("<path"), 2)
+        self.assertEqual(self.build_default_favicon(), svg)
+        self.assertNotEqual(self.build_default_favicon(title="Sam"), svg)
+
+    def test_generated_favicon_with_seed(self):
+        default = self.build_default_favicon()
+        seeded = self.build_default_favicon(favicon="waves(1234)")
+
+        self.assertEqual(
+            self.build_default_favicon(favicon="waves()"), default
+        )
+        self.assertEqual(
+            self.build_default_favicon(favicon="Waves( 1234 )"), seeded
+        )
+        for other in (
+            default,
+            self.build_default_favicon(favicon="waves(1)"),
+            self.build_default_favicon(title="Sam", favicon="waves(1234)"),
+        ):
+            self.assertNotEqual(other, seeded)
+
+    def test_default_favicon_uses_accent_color(self):
+        accent = re.compile(r"--accent: (.*);")
+        colors = accent.findall(self.build_default_favicon())
+        css = (self.path / "style.css").read_text(encoding="utf-8")
+        self.assertEqual(len(colors), 2)
+        self.assertEqual(colors, accent.findall(css))
+
+        color = "light-dark(tomato, #ff8866)"
+        svg = self.build_default_favicon(colors={"accent": color})
+        self.assertEqual(accent.findall(svg), [color])
 
     def test_favicon_emoji(self):
         # Single character, joined sequence, flag, and keycap

@@ -21,6 +21,7 @@ from piacere.config import (
     MarkdownCard,
     Site,
 )
+from piacere.favicon import generate_waves
 from piacere.screenshot import take_screenshot
 
 _env = Environment(
@@ -41,6 +42,7 @@ _IMAGE = re.compile(r"https?://.*|.*\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
 # Generated background with an optional seed
 _GENERATED = re.compile(r"(valley|waves)\(([^()]*)\)", re.IGNORECASE)
 _DEFAULT_BACKGROUNDS = {"mobile": "waves()", "desktop": "valley()"}
+_GENERATED_FAVICON = re.compile(r"waves\(([^()]*)\)", re.IGNORECASE)
 
 # Screenshot of the page as the Open Graph image, with an optional color scheme
 _SCREENSHOT = re.compile(r"screenshot\(([^()]*)\)", re.IGNORECASE)
@@ -62,8 +64,8 @@ def build_site(
     screenshot is not taken for the Open Graph image.
     """
     photo_source, photo_url = _resolve_image("photo", site.photo, source_dir)
-    favicon_emoji = site.favicon if _is_emoji(site.favicon) else None
-    if favicon_emoji:
+    favicon_svg = _favicon_svg(site)
+    if favicon_svg:
         favicon_source, favicon_url = None, "favicon.svg"
     else:
         favicon_source, favicon_url = _resolve_image(
@@ -129,9 +131,8 @@ def build_site(
             + background_css
         ).encode(),
     }
-    if favicon_emoji:
-        svg = _env.get_template("favicon.svg").render(emoji=favicon_emoji)
-        created[favicon_url] = svg.encode()
+    if favicon_svg:
+        created[favicon_url] = favicon_svg.encode()
     if preview:
         created[og_name] = preview
 
@@ -199,10 +200,15 @@ def _generate_backgrounds(site: Site) -> list[GeneratedBackground]:
         generated = _GENERATED.fullmatch(value or _DEFAULT_BACKGROUNDS[name])
         if generated:
             landscape = generated[1].lower()
-            seed = generated[2].strip()
-            seed = f"{site.title}:{seed}" if seed else site.title
+            seed = _full_seed(site, generated[2])
             backgrounds.append(generate_background(landscape, name, seed))
     return backgrounds
+
+
+def _full_seed(site: Site, seed: str) -> str:
+    """Combine the optional seed with the title to get different results."""
+    seed = seed.strip()
+    return f"{site.title}:{seed}" if seed else site.title
 
 
 def _resolve_background(
@@ -292,6 +298,21 @@ def _absolute_url(page_url: str, url: str) -> str:
         path = f"{path.rstrip('/')}/"
     base = parts._replace(path=path, query="", fragment="").geturl()
     return urljoin(base, url)
+
+
+def _favicon_svg(site: Site) -> str | None:
+    """Return None if the favicon is an existing image."""
+    generated = _GENERATED_FAVICON.fullmatch(site.favicon or "waves()")
+    if generated:
+        return _env.get_template("favicon.svg").render(
+            accent=site.colors.accent,
+            waves=generate_waves(_full_seed(site, generated[1])),
+        )
+    if _is_emoji(site.favicon):
+        return _env.get_template("favicon-emoji.svg").render(
+            emoji=site.favicon
+        )
+    return None
 
 
 def _is_emoji(value: str) -> bool:
