@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `screenshot(light)` and `screenshot(dark)` as supported values of `og.image`, to choose
+  the color scheme of the screenshot.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

@@ -70,7 +70,11 @@ class Background:
 
 @dataclass(frozen=True)
 class OpenGraph:
-    """Metadata for link previews. None as image uses a screenshot."""
+    """Metadata for link previews.
+
+    Image is a path, a URL, or screenshot(light) or screenshot(dark) for a
+    screenshot of the page. None is the same as screenshot(light).
+    """
 
     url: str
     image: str | None = None

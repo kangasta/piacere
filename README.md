@@ -184,10 +184,28 @@ og:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `url` | no | Public `http(s)` URL of the page. The metadata is only added if this is set |
-| `image` | no | Path relative to the YAML file, or an `http(s)` URL. Defaults to a screenshot of the basic details |
+| `image` | no | Path relative to the YAML file, an `http(s)` URL, or a [screenshot](#screenshot). Defaults to `screenshot(light)` |
 
 The title and description are the same as on the page. If there is no
 description, the subtitle is used instead.
+
+To use your own image, prefer a PNG or JPEG of 1200x630 pixels.
+
+#### Screenshot
+
+By default, the image is a screenshot of the page in light mode. To use dark mode
+instead, set the image to `screenshot(dark)`:
+
+```yaml
+og:
+  url: https://example.com/
+  image: screenshot(dark)
+```
+
+The screenshot shows only the card with the photo and other basic details, like
+an ID card, on top of the desktop background. The card is scaled to fit the
+image, so a short description keeps the text larger. The image is saved as
+`og-image.png` when running `piacere build`, but not in `piacere dev`.
 
 Taking the screenshot requires Playwright and a browser. Install Playwright with
 the `screenshot` extra:
@@ -198,9 +216,3 @@ pip install 'piacere[screenshot]'
 
 Chrome or Edge is used if you have it installed. Otherwise, run
 `playwright install chromium` to install a browser.
-
-The screenshot shows only the card with the photo and other basic details, like
-an ID card, on top of the desktop background in light mode. The card is scaled to
-fit the image, so a short description keeps the text larger. The image is saved
-as `og-image.png` when running `piacere build`, but not in `piacere dev`. To use
-your own image, prefer a PNG or JPEG of 1200x630 pixels.
