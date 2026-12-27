@@ -1,4 +1,4 @@
-"""Generate a random valley for the default page background."""
+"""Generate random landscapes for the default page backgrounds."""
 
 import math
 import random
@@ -33,17 +33,114 @@ class GeneratedBackground:
     width: int
     height: int
     margin: ClassVar[int] = MARGIN
+    align: str
     blur: float
     layers: tuple[Layer, ...]
 
 
-def generate_background(name: str, seed: str) -> GeneratedBackground:
-    """Generate a valley with groups of hills on both sides.
+def generate_background(
+    landscape: str, name: str, seed: str
+) -> GeneratedBackground:
+    """Generate a valley or waves for the mobile or desktop display.
 
     The same seed gives always the same result.
     """
-    rng = random.Random(f"{name}:{seed}")
     width, height = SIZES[name]
+    generate, align = {
+        "valley": (_valley, "xMidYMid"),
+        # Keep the horizon visible on all displays
+        "waves": (_waves, "xMidYMin"),
+    }[landscape]
+    return GeneratedBackground(
+        name=name,
+        width=width,
+        height=height,
+        align=align,
+        blur=round(math.sqrt(width * height) * 0.007, 1),
+        layers=tuple(generate(f"{name}:{seed}", width, height)),
+    )
+
+
+def _layer(
+    path: str,
+    top: tuple[float, float],
+    length: float,
+    tints: tuple[float, float],
+    tilt: float = 0,
+) -> Layer:
+    """Return a layer with a gradient from the top towards the bottom."""
+    x, y = top
+    end = (x + length * math.sin(tilt), y + length * math.cos(tilt))
+    return Layer(
+        path=path,
+        start=(round(x, 1), round(y, 1)),
+        end=(round(end[0], 1), round(end[1], 1)),
+        start_color=_tint(tints[0]),
+        end_color=_tint(tints[1]),
+    )
+
+
+def _sky(width: int, height: int) -> str:
+    """Return a path that covers the whole image."""
+    return (
+        f"M{-MARGIN} {-MARGIN}H{width + MARGIN}V{height + MARGIN}H{-MARGIN}Z"
+    )
+
+
+def _waves(seed: str, width: int, height: int) -> list[Layer]:
+    """Generate a sea with waves that get bigger towards the viewer."""
+    rng = random.Random(seed)
+    horizon = height * rng.uniform(0.08, 0.11)
+    sea = height - horizon
+    layers = [_layer(_sky(width, height), (0, 0), horizon, (6, 0))]
+
+    # Distance from the horizon, which also defines the size of the waves
+    scale = 0.02 * sea
+    while scale < 1.2 * sea:
+        closeness = min(1, scale / sea) ** 0.5
+        # Every wave is dark at the crest and light at the bottom, where the
+        # crest of the next wave stands out from it.
+        tint = 14 + 24 * closeness + rng.uniform(-4, 4)
+        layers.append(
+            _layer(
+                _wave_path(rng, width, height, horizon + scale, scale),
+                (0, horizon + 0.88 * scale),
+                0.45 * scale,
+                (tint, tint * 0.3),
+            )
+        )
+        scale *= rng.uniform(1.15, 1.45)
+    return layers
+
+
+def _wave_path(
+    rng: random.Random, width: int, height: int, y: float, scale: float
+) -> str:
+    """Return a path with smooth, random crests and troughs, filled below."""
+    x = -MARGIN - rng.uniform(0, 0.8) * scale
+    side = rng.choice((-1, 1))
+    level = y
+    path = f"M{x:.0f} {level:.0f}"
+    while x < width + MARGIN:
+        length = rng.uniform(0.2, 0.75) * scale
+        # Higher where there is more room, to keep the slopes gentle
+        rise = rng.uniform(0.05, 0.25) * length + rng.uniform(0, 0.04) * scale
+        end = y + side * rise
+        # Level at both ends, which makes the curve continue smoothly
+        path += (
+            f"C{x + rng.uniform(0.3, 0.6) * length:.0f} {level:.0f}"
+            f" {x + rng.uniform(0.4, 0.7) * length:.0f} {end:.0f}"
+            f" {x + length:.0f} {end:.0f}"
+        )
+        x += length
+        level = end
+        side = -side
+    return f"{path}V{height + MARGIN}H{-MARGIN - scale:.0f}Z"
+
+
+def _valley(seed: str, width: int, height: int) -> list[Layer]:
+    """Generate a valley with groups of hills on both sides."""
+    rng = random.Random(seed)
     horizon = height * rng.uniform(0.36, 0.46)
     # All gradients have the same direction, from the top towards the bottom
     tilt = math.radians(rng.choice((-1, 1)) * rng.uniform(15, 35))
@@ -51,15 +148,7 @@ def generate_background(name: str, seed: str) -> GeneratedBackground:
     def layer(
         path: str, top: tuple[float, float], length: float, tints: tuple
     ) -> Layer:
-        x, y = top
-        end = (x + length * math.sin(tilt), y + length * math.cos(tilt))
-        return Layer(
-            path=path,
-            start=(round(x, 1), round(y, 1)),
-            end=(round(end[0], 1), round(end[1], 1)),
-            start_color=_tint(tints[0]),
-            end_color=_tint(tints[1]),
-        )
+        return _layer(path, top, length, tints, tilt)
 
     def field(top: float, tints: tuple) -> Layer:
         """Flat ground from the given height to the bottom."""
@@ -73,13 +162,7 @@ def generate_background(name: str, seed: str) -> GeneratedBackground:
         return layer(path, (width / 2, top), height - top, tints)
 
     layers = [
-        layer(
-            f"M{-MARGIN} {-MARGIN}H{width + MARGIN}V{height + MARGIN}"
-            f"H{-MARGIN}Z",
-            (width / 2, 0),
-            horizon,
-            (4, 0),
-        ),
+        layer(_sky(width, height), (width / 2, 0), horizon, (4, 0)),
         field(horizon, (5, 2)),
     ]
     # On flat ground, sizes and distances from the horizon on the screen are
@@ -94,20 +177,20 @@ def generate_background(name: str, seed: str) -> GeneratedBackground:
     layers[1:1] = [
         layer(*cloud)
         for cloud in _clouds(
-            random.Random(f"clouds:{name}:{seed}"), width, horizon, center
+            random.Random(f"clouds:{seed}"), width, horizon, center
         )
     ]
 
     for position in (0.1, 0.24, 0.55):
         top = horizon + ground * position * rng.uniform(0.85, 1.15)
         layers.append(field(top, (8 + 5 * position, 5 + 5 * position)))
-    # Reflects the sky, which is the lightest at the horizon
+    # Only slightly different from the fields, to not draw attention
     layers.append(
         layer(
             _river_path(rng, center, horizon, ground, valley),
             (center, horizon),
             ground,
-            (0, 4),
+            (4, 6),
         )
     )
 
@@ -150,13 +233,7 @@ def generate_background(name: str, seed: str) -> GeneratedBackground:
             )
         )
 
-    return GeneratedBackground(
-        name=name,
-        width=width,
-        height=height,
-        blur=round(math.sqrt(width * height) * 0.007, 1),
-        layers=tuple(layers),
-    )
+    return layers
 
 
 def _river_path(

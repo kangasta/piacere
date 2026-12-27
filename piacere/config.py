@@ -57,9 +57,10 @@ class Colors:
 
 @dataclass(frozen=True)
 class Background:
-    """Image paths, URLs, CSS values, or valley(seed) for a generated valley.
+    """Image paths, URLs, CSS values, or generated images.
 
-    None is the same as valley().
+    Generated images are valley(seed) and waves(seed). None is the same as
+    waves() for mobile and valley() for desktop.
     """
 
     mobile: str | None = None

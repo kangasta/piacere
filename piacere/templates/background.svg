@@ -1,6 +1,6 @@
 {% set id = "background-" ~ background.name %}
 {% set margin = background.margin %}
-<svg class="background {{ id }}" viewBox="0 0 {{ background.width }} {{ background.height }}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<svg class="background {{ id }}" viewBox="0 0 {{ background.width }} {{ background.height }}" preserveAspectRatio="{{ background.align }} slice" aria-hidden="true">
   <defs>
     <filter id="{{ id }}-filter" filterUnits="userSpaceOnUse" x="{{ -margin }}" y="{{ -margin }}" width="{{ background.width + 2 * margin }}" height="{{ background.height + 2 * margin }}" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceGraphic" stdDeviation="{{ background.blur }}" result="shapes"/>

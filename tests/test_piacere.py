@@ -235,21 +235,36 @@ class BackgroundTest(TempDirTestCase):
         self.assertEqual(self.build(), self.build())
         self.assertNotEqual(self.build(title="Sam")[0], html)
 
-    def test_valley_with_seed(self):
+    def test_default_is_waves_for_mobile_and_valley_for_desktop(self):
         default = self.build()
-        seeded = self.build(background="valley(1234)")
 
-        self.assertEqual(self.build(background="valley()"), default)
-        self.assertEqual(self.build(background="valley( 1234 )"), seeded)
-        self.assertNotEqual(seeded[0], default[0])
-        self.assertNotEqual(self.build(background="valley(1)"), seeded)
-        self.assertNotEqual(
-            self.build(title="Sam", background="valley(1234)"), seeded
+        self.assertEqual(
+            self.build(background={"mobile": "waves()"}), default
         )
+        self.assertEqual(
+            self.build(background={"desktop": "valley()"}), default
+        )
+        self.assertNotEqual(self.build(background="waves()"), default)
+        self.assertNotEqual(self.build(background="valley()"), default)
+
+    def test_generated_with_seed(self):
+        for name in ("valley", "waves"):
+            with self.subTest(name=name):
+                seeded = self.build(background=f"{name}(1234)")
+
+                self.assertEqual(
+                    self.build(background=f"{name}( 1234 )"), seeded
+                )
+                for other in (f"{name}()", f"{name}(1)"):
+                    self.assertNotEqual(self.build(background=other), seeded)
+                self.assertNotEqual(
+                    self.build(title="Sam", background=f"{name}(1234)"),
+                    seeded,
+                )
 
     def test_hill_gradients_have_same_direction(self):
         for name in ("mobile", "desktop"):
-            layers = generate_background(name, "Alex").layers
+            layers = generate_background("valley", name, "Alex").layers
             slopes = [
                 (layer.end[0] - layer.start[0])
                 / (layer.end[1] - layer.start[1])
