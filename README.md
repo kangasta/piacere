@@ -90,8 +90,6 @@ heading of the page. HTML tags are shown as text.
 
 ### Colors
 
-See [with-colors.yaml](example/with-colors.yaml) for a complete example.
-
 ```yaml
 colors:
   foreground: "#3b2f2a"
