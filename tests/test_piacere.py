@@ -443,6 +443,39 @@ class OpenGraphTest(TempDirTestCase):
         self.assertEqual(int.from_bytes(width), 1200)
         self.assertEqual(int.from_bytes(height), 630)
 
+    def test_screenshot_color_scheme(self):
+        for image, expected in (
+            (None, "light"),
+            ("screenshot()", "light"),
+            ("screenshot(light)", "light"),
+            ("Screenshot( Dark )", "dark"),
+        ):
+            with (
+                self.subTest(image=image),
+                patch(
+                    "piacere.generator.take_screenshot", return_value=b"png"
+                ) as screenshot,
+            ):
+                html = self.build({"url": "https://a.example", "image": image})
+                self.assert_property(
+                    html, "image", "https://a.example/og-image.png"
+                )
+                self.assertEqual(screenshot.call_args.args[1], expected)
+
+    def test_invalid_screenshot_color_scheme(self):
+        og = {"url": "https://a.example", "image": "screenshot(blue)"}
+        with self.assertRaisesRegex(ConfigError, "og.image: expected screen"):
+            self.build(og)
+
+    def test_light_and_dark_screenshots_are_different(self):
+        images = []
+        for scheme in ("light", "dark"):
+            image = f"screenshot({scheme})"
+            self.build({"url": "https://a.example", "image": image})
+            images.append((self.path / "public/og-image.png").read_bytes())
+
+        self.assertFalse(images[0] == images[1], "screenshots are the same")
+
     def test_screenshot_shows_only_basic_details(self):
         og = {"url": "https://a.example"}
         links = {"type": "links", "links": [{"title": "L", "target": "/l"}]}

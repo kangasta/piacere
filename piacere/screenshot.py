@@ -22,15 +22,18 @@ _CHANNELS = (None, "chrome", "msedge")
 _IMAGE_HINT = "or set og.image to use an existing image"
 
 
-def take_screenshot(page_path: Path) -> bytes:
-    """Return a PNG image of the page in ID card and light mode."""
+def take_screenshot(page_path: Path, color_scheme: str) -> bytes:
+    """Return a PNG image of the page in ID card mode.
+
+    The color scheme is either light or dark.
+    """
     try:
         # Optional dependency that is only needed for the screenshot
         # pylint: disable-next=import-outside-toplevel
         from playwright.sync_api import Error, sync_playwright
     except ImportError as error:
         raise ConfigError(
-            "og.image: creating the default image requires Playwright. "
+            "og.image: taking a screenshot requires Playwright. "
             f"Run pip install 'piacere[screenshot]', {_IMAGE_HINT}"
         ) from error
 
@@ -44,11 +47,13 @@ def take_screenshot(page_path: Path) -> bytes:
                 continue
         if browser is None:
             raise ConfigError(
-                "og.image: no browser found for creating the default image. "
+                "og.image: no browser found for taking a screenshot. "
                 f"Run playwright install chromium, {_IMAGE_HINT}"
             )
         try:
-            page = browser.new_page(viewport=_VIEWPORT, color_scheme="light")
+            page = browser.new_page(
+                viewport=_VIEWPORT, color_scheme=color_scheme
+            )
             page.goto(page_path.resolve().as_uri())
             css = files("piacere").joinpath("static/id-card.css")
             page.add_style_tag(content=css.read_text(encoding="utf-8"))
@@ -56,7 +61,7 @@ def take_screenshot(page_path: Path) -> bytes:
             return page.screenshot()
         except Error as error:
             raise ConfigError(
-                f"og.image: creating the default image failed: {error}"
+                f"og.image: taking a screenshot failed: {error}"
             ) from error
         finally:
             browser.close()

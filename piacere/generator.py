@@ -42,8 +42,9 @@ _IMAGE = re.compile(r"https?://.*|.*\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
 _GENERATED = re.compile(r"(valley|waves)\(([^()]*)\)", re.IGNORECASE)
 _DEFAULT_BACKGROUNDS = {"mobile": "waves()", "desktop": "valley()"}
 
-# Output name of the default Open Graph image
-_SCREENSHOT = "og-image.png"
+# Screenshot of the page as the Open Graph image, with an optional color scheme
+_SCREENSHOT = re.compile(r"screenshot\(([^()]*)\)", re.IGNORECASE)
+_SCREENSHOT_NAME = "og-image.png"
 
 # Media queries for the displays, with same break point as in style.css
 _MEDIA = {
@@ -58,8 +59,8 @@ def build_site(
 ) -> None:
     """Write the site to output_dir.
 
-    Local image paths are relative to source_dir. If screenshot is False, the
-    default Open Graph image is not created.
+    Local image paths are relative to source_dir. If screenshot is False, a
+    screenshot is not taken for the Open Graph image.
     """
     photo_source, photo_url = _resolve_image("photo", site.photo, source_dir)
     favicon_emoji = site.favicon if _is_emoji(site.favicon) else None
@@ -87,11 +88,14 @@ def build_site(
         cards.append((card, content))
 
     og_source, og_image = None, None
+    color_scheme = _screenshot_color_scheme(site)
     if site.og:
-        og_source, og_image = _resolve_image(
-            "og-image", site.og.image, source_dir
-        )
-        og_image = _absolute_url(site.og.url, og_image or _SCREENSHOT)
+        og_image = _SCREENSHOT_NAME
+        if not color_scheme:
+            og_source, og_image = _resolve_image(
+                "og-image", site.og.image, source_dir
+            )
+        og_image = _absolute_url(site.og.url, og_image)
 
     html = _env.get_template("index.html").render(
         site=site,
@@ -103,11 +107,13 @@ def build_site(
     )
 
     preview = None
-    if screenshot and site.og and not site.og.image:
+    if screenshot and color_scheme:
         # Use a temporary copy to not write anything if this fails
         with tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir:
             build_site(site, source_dir, Path(temp_dir), screenshot=False)
-            preview = take_screenshot(Path(temp_dir) / "index.html")
+            preview = take_screenshot(
+                Path(temp_dir) / "index.html", color_scheme
+            )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     if photo_source:
@@ -117,7 +123,7 @@ def build_site(
     if og_source:
         shutil.copyfile(og_source, output_dir / Path(og_image).name)
     if preview:
-        (output_dir / _SCREENSHOT).write_bytes(preview)
+        (output_dir / _SCREENSHOT_NAME).write_bytes(preview)
     for name, source in (background_files | card_files).items():
         shutil.copyfile(source, output_dir / name)
     if favicon_emoji:
@@ -255,6 +261,22 @@ def _resolve_image(
     if not source.is_file():
         raise ConfigError(f"{field}: file not found: {source}")
     return source, f"{field}{source.suffix.lower()}"
+
+
+def _screenshot_color_scheme(site: Site) -> str | None:
+    """Return None if the site does not use a screenshot."""
+    if not site.og:
+        return None
+    match = _SCREENSHOT.fullmatch(site.og.image or "screenshot()")
+    if not match:
+        return None
+    color_scheme = match[1].strip().lower() or "light"
+    if color_scheme not in ("light", "dark"):
+        raise ConfigError(
+            "og.image: expected screenshot(light) or screenshot(dark), "
+            f"got {site.og.image}"
+        )
+    return color_scheme
 
 
 def _absolute_url(page_url: str, url: str) -> str:
