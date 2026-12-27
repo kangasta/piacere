@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 ### Added
 
 - PNG versions of generated, emoji, and SVG favicons: `favicon-32x32.png` and
@@ -73,7 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated `valley` and `waves` backgrounds, and support for images and CSS
   values as the background.
 
-[Unreleased]: https://github.com/kangasta/piacere/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kangasta/piacere/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kangasta/piacere/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kangasta/piacere/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kangasta/piacere/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/kangasta/piacere/compare/v0.1.0...v0.1.1
