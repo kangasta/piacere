@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 from xml.etree import ElementTree
 
 from piacere.background import generate_background
@@ -18,6 +18,7 @@ from piacere.config import (
     parse_site,
 )
 from piacere.generator import build_site
+from piacere.image_size import get_image_size
 from piacere.screenshot import _capture
 
 EXAMPLES = Path(__file__).parent.parent / "example"
@@ -165,7 +166,9 @@ class BuildSiteTest(TempDirTestCase):
 
     def build_default_favicon(self, **fields):
         html = self.build(parse_site({"title": "Alex", **fields}))
-        self.assertIn('<link rel="icon" href="favicon.svg">', html)
+        self.assertIn(
+            '<link rel="icon" href="favicon.svg" type="image/svg+xml">', html
+        )
         svg = (self.path / "favicon.svg").read_text(encoding="utf-8")
         ElementTree.fromstring(svg)
         return svg
@@ -411,9 +414,9 @@ class BackgroundTest(TempDirTestCase):
 
 
 class OpenGraphTest(TempDirTestCase):
-    def build(self, og, **fields):
+    def build(self, og, render_images=False, **fields):
         site = parse_site({"title": "A & B", "og": og, **fields})
-        build_site(site, self.path, self.path / "public")
+        build_site(site, self.path, self.path / "public", render_images)
         return (self.path / "public/index.html").read_text(encoding="utf-8")
 
     def assert_property(self, html, name, content):
@@ -422,11 +425,11 @@ class OpenGraphTest(TempDirTestCase):
         )
 
     def test_not_added_without_url(self):
-        with patch("piacere.generator.take_screenshot") as screenshot:
-            for og in (None, {}, {"url": ""}, {"image": "nope.png"}):
-                with self.subTest(og=og):
-                    self.assertNotIn("og:", self.build(og))
-        screenshot.assert_not_called()
+        for og in (None, {}, {"url": ""}, {"image": "nope.png"}):
+            with self.subTest(og=og):
+                html = self.build(og)
+                for text in ("og:", "twitter:", "canonical"):
+                    self.assertNotIn(text, html)
 
     def test_local_image(self):
         (self.path / "me.JPG").write_bytes(b"image")
@@ -458,15 +461,34 @@ class OpenGraphTest(TempDirTestCase):
                 "https://a.example/b/og-image.png",
             ),
         ):
-            with (
-                self.subTest(page=page, configured=configured),
-                patch(
-                    "piacere.generator.take_screenshot",
-                    return_value=(".png", b"png"),
-                ),
-            ):
+            with self.subTest(page=page, configured=configured):
                 html = self.build({"url": page, "image": configured})
                 self.assert_property(html, "image", expected)
+
+    def test_card_type_and_canonical_url(self):
+        html = self.build({"url": "https://a.example/?b&c"})
+
+        self.assertIn(
+            '<meta name="twitter:card" content="summary_large_image">', html
+        )
+        self.assertIn(
+            '<link rel="canonical" href="https://a.example/?b&amp;c">', html
+        )
+
+    def test_dimensions_of_configured_image(self):
+        png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x04\0\0\0\x02\0"
+        (self.path / "me.png").write_bytes(png)
+        (self.path / "me.webp").write_bytes(b"image")
+        og = {"url": "https://a.example"}
+
+        html = self.build(og | {"image": "me.png"})
+        self.assert_property(html, "image:width", "1024")
+        self.assert_property(html, "image:height", "512")
+        # Not known
+        for image in ("me.webp", "https://a.example/b.png"):
+            with self.subTest(image=image):
+                html = self.build(og | {"image": image})
+                self.assertNotIn("og:image:", html)
 
     def test_optional_fields_are_left_out(self):
         og = {"url": "https://a.example", "image": "https://a.example/b.png"}
@@ -480,13 +502,15 @@ class OpenGraphTest(TempDirTestCase):
         self.assertNotIn("og:description", html)
 
     def test_default_image_is_screenshot(self):
-        self.build({"url": "https://a.example"}, background="none")
+        html = self.build(
+            {"url": "https://a.example"}, True, background="none"
+        )
 
         image = (self.path / "public/og-image.png").read_bytes()
         self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
-        width, height = image[16:20], image[20:24]
-        self.assertEqual(int.from_bytes(width), 1200)
-        self.assertEqual(int.from_bytes(height), 630)
+        self.assertEqual(get_image_size(image), (1200, 630))
+        self.assert_property(html, "image:width", "1200")
+        self.assert_property(html, "image:height", "630")
 
     def test_screenshot_color_scheme(self):
         for image, expected in (
@@ -497,16 +521,20 @@ class OpenGraphTest(TempDirTestCase):
         ):
             with (
                 self.subTest(image=image),
+                patch("piacere.generator.open_browser", MagicMock()),
                 patch(
                     "piacere.generator.take_screenshot",
                     return_value=(".png", b"png"),
                 ) as screenshot,
+                patch("piacere.generator.render_icon", return_value=b"png"),
             ):
-                html = self.build({"url": "https://a.example", "image": image})
+                html = self.build(
+                    {"url": "https://a.example", "image": image}, True
+                )
                 self.assert_property(
                     html, "image", "https://a.example/og-image.png"
                 )
-                self.assertEqual(screenshot.call_args.args[1], expected)
+                self.assertEqual(screenshot.call_args.args[2], expected)
 
     def test_invalid_screenshot_color_scheme(self):
         og = {"url": "https://a.example", "image": "screenshot(blue)"}
@@ -517,7 +545,7 @@ class OpenGraphTest(TempDirTestCase):
         images = []
         for scheme in ("light", "dark"):
             image = f"screenshot({scheme})"
-            self.build({"url": "https://a.example", "image": image})
+            self.build({"url": "https://a.example", "image": image}, True)
             images.append((self.path / "public/og-image.jpg").read_bytes())
 
         self.assertFalse(images[0] == images[1], "screenshots are the same")
@@ -528,19 +556,20 @@ class OpenGraphTest(TempDirTestCase):
         text = {"type": "markdown", "content": "Text"}
         images = []
         for fields in ({"credit": False}, {"cards": [text, links]}):
-            self.build(og, **fields)
+            self.build(og, True, **fields)
             images.append((self.path / "public/og-image.jpg").read_bytes())
 
         self.assertTrue(images[0] == images[1], "screenshots are different")
 
     def test_large_screenshot_is_saved_as_jpeg(self):
-        html = self.build({"url": "https://a.example"})
+        html = self.build({"url": "https://a.example"}, True)
 
         self.assert_property(html, "image", "https://a.example/og-image.jpg")
         self.assertFalse((self.path / "public/og-image.png").exists())
         image = (self.path / "public/og-image.jpg").read_bytes()
         self.assertEqual(image[:3], b"\xff\xd8\xff")
         self.assertLessEqual(len(image), 475_000)
+        self.assertEqual(get_image_size(image), (1200, 630))
 
     def test_screenshot_quality_is_lowered_until_it_fits(self):
         def page(sizes):
@@ -560,12 +589,89 @@ class OpenGraphTest(TempDirTestCase):
     def test_missing_playwright_writes_nothing(self):
         with patch.dict("sys.modules", {"playwright.sync_api": None}):
             with self.assertRaisesRegex(ConfigError, r"piacere\[screenshot\]"):
-                self.build({"url": "https://a.example"})
+                self.build({"url": "https://a.example"}, True)
         self.assertFalse((self.path / "public").exists())
 
     def test_missing_image(self):
         with self.assertRaisesRegex(ConfigError, "og-image: file not found"):
             self.build({"url": "https://a.example", "image": "nope.png"})
+
+
+class PngIconsTest(TempDirTestCase):
+    LINKS = (
+        '<link rel="icon" href="favicon-32x32.png" type="image/png" '
+        'sizes="32x32">',
+        '<link rel="apple-touch-icon" href="apple-touch-icon.png">',
+    )
+
+    def build(self, **fields):
+        site = parse_site({"title": "Alex", **fields})
+        output = self.path / "public"
+        build_site(site, self.path, output, render_images=True)
+        return (output / "index.html").read_text(encoding="utf-8")
+
+    def assert_icons(self, html):
+        for link in self.LINKS:
+            self.assertIn(link, html)
+        for name, size in (("favicon-32x32", 32), ("apple-touch-icon", 180)):
+            icon = (self.path / f"public/{name}.png").read_bytes()
+            self.assertEqual(get_image_size(icon), (size, size))
+
+    def test_created_from_svg_favicons(self):
+        (self.path / "me.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>'
+        )
+        for favicon in ("waves()", "🦊", "me.svg"):
+            with self.subTest(favicon=favicon):
+                self.assert_icons(self.build(favicon=favicon))
+
+    def test_not_created_from_other_favicons(self):
+        (self.path / "me.png").write_bytes(b"image")
+        for favicon in ("me.png", "https://a.example/b.svg"):
+            with (
+                self.subTest(favicon=favicon),
+                patch("piacere.generator.open_browser") as open_browser,
+            ):
+                html = self.build(favicon=favicon)
+                self.assertNotIn("apple-touch-icon", html)
+                open_browser.assert_not_called()
+
+    def test_invalid_svg(self):
+        (self.path / "me.svg").write_text("image")
+        with self.assertRaisesRegex(ConfigError, "favicon: not a valid"):
+            self.build(favicon="me.svg")
+
+    def test_site_is_built_without_playwright(self):
+        with (
+            patch.dict("sys.modules", {"playwright.sync_api": None}),
+            self.assertLogs("piacere", "WARNING") as logs,
+        ):
+            html = self.build()
+
+        self.assertIn("piacere[screenshot]", logs.output[0])
+        self.assertIn('href="favicon.svg"', html)
+        self.assertNotIn("apple-touch-icon", html)
+
+
+class ImageSizeTest(unittest.TestCase):
+    def test_jpeg(self):
+        start = b"\xff\xd8\xff\xe0\x00\x04ab"
+        frame = b"\xff\xff\xc2\x00\x11\x08\x02\x76\x04\xb0\x03"
+
+        self.assertEqual(get_image_size(start + frame), (1200, 630))
+
+    def test_unknown_or_broken_images(self):
+        for data in (
+            b"",
+            b"GIF89a",
+            b"\x89PNG\r\n\x1a\n",
+            b"\xff\xd8",
+            b"\xff\xd8\xff\xe0\xff\xff" + 10 * b"a",
+            b"\xff\xd8" + 20 * b"\xff",
+            b"\xff\xd8\xff\xe0" + 20 * b"\0",
+        ):
+            with self.subTest(data=data):
+                self.assertIsNone(get_image_size(data))
 
 
 class ParseSiteTest(unittest.TestCase):
@@ -628,7 +734,13 @@ class ParseSiteTest(unittest.TestCase):
 
 class BuildCommandTest(TempDirTestCase):
     def test_builds_examples(self):
-        common = {"index.html", "style.css", "favicon.svg"}
+        common = {
+            "index.html",
+            "style.css",
+            "favicon.svg",
+            "favicon-32x32.png",
+            "apple-touch-icon.png",
+        }
         for name, files in (
             ("with-photo", common | {"photo.svg", "og-image.jpg"}),
             ("with-colors", common),
@@ -664,16 +776,18 @@ class BuildCommandTest(TempDirTestCase):
         self.assertEqual(
             [line.split()[0] for line in lines],
             [
+                "apple-touch-icon.png",
                 "card-1-image-1.png",
+                "favicon-32x32.png",
                 "favicon.svg",
                 "index.html",
                 "photo.jpg",
                 "style.css",
             ],
         )
-        self.assertRegex(lines[0], r"^  card-1-image-1\.png +999 B$")
-        self.assertRegex(lines[2], r"^  index\.html +\d+\.\d kB$")
-        self.assertRegex(lines[3], r"^  photo\.jpg +1\.2 MB$")
+        self.assertRegex(lines[1], r"^  card-1-image-1\.png +999 B$")
+        self.assertRegex(lines[4], r"^  index\.html +\d+\.\d kB$")
+        self.assertRegex(lines[5], r"^  photo\.jpg +1\.2 MB$")
 
     def test_reports_errors(self):
         invalid = self.path / "invalid.yaml"

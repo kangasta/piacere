@@ -4,25 +4,34 @@
       color-scheme: light dark;
       --accent: {{ accent or "#1f5fbf" }};
     }
-    {% if not accent %}
+    /* Accent colors are usually darker in light mode, so use lighter shades. */
+    svg {
+      --light: color-mix(in srgb, var(--accent) 60%, white);
+      --dark: color-mix(in srgb, var(--accent) 70%, black);
+    }
     @media (prefers-color-scheme: dark) {
+      {% if not accent %}
       :root {
         --accent: #8ab8ff;
       }
+      {% endif %}
+      svg {
+        --light: var(--accent);
+        --dark: black;
+      }
     }
-    {% endif %}
     .sky {
-      fill: var(--accent);
+      fill: var(--light);
     }
     .border {
       fill: none;
-      stroke: color-mix(in srgb, var(--accent) 65%, black);
+      stroke: color-mix(in srgb, var(--light) 65%, var(--dark));
       stroke-width: 4;
     }
   </style>
   <defs>
     <clipPath id="card">
-      <rect width="100" height="100" rx="16"/>
+      <rect width="100" height="100" rx="{{ 0 if full_bleed else 16 }}"/>
     </clipPath>
     <filter id="filter" filterUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="shapes"/>
@@ -33,7 +42,7 @@
     {% for wave in waves %}
     <linearGradient id="wave-{{ loop.index }}" gradientUnits="userSpaceOnUse" x1="0" y1="{{ wave.top }}" x2="0" y2="{{ wave.bottom }}">
       {% for shade in wave.shades %}
-      <stop offset="{{ loop.index0 }}" style="stop-color: color-mix(in srgb, var(--accent) {{ shade }}%, black)"/>
+      <stop offset="{{ loop.index0 }}" style="stop-color: color-mix(in srgb, var(--light) {{ shade }}%, var(--dark))"/>
       {% endfor %}
     </linearGradient>
     {% endfor %}
@@ -46,5 +55,7 @@
       {% endfor %}
     </g>
   </g>
+  {% if not full_bleed %}
   <rect class="border" x="2" y="2" width="96" height="96" rx="14"/>
+  {% endif %}
 </svg>

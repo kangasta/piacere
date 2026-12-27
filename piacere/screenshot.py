@@ -1,5 +1,7 @@
-"""Take a screenshot of the page to use as its preview image."""
+"""Create images with a browser, such as a screenshot of the page."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -7,10 +9,10 @@ from typing import TYPE_CHECKING
 from piacere.config import ConfigError
 
 if TYPE_CHECKING:
-    from playwright.sync_api import Page
+    from playwright.sync_api import Browser, Page
 
 # The recommended size for Open Graph images
-_VIEWPORT = {"width": 1200, "height": 630}
+SCREENSHOT_SIZE = (1200, 630)
 
 # Scale the card to fill the height of the image, except for the margins
 _FIT_CARD = """margin => {
@@ -28,22 +30,21 @@ _JPEG_QUALITIES = (95, 85, 70, 50)
 # Chromium installed with Playwright, and browsers installed by the user
 _CHANNELS = (None, "chrome", "msedge")
 
-_IMAGE_HINT = "or set og.image to use an existing image"
+
+class BrowserError(Exception):
+    """There is no browser to use, or using it failed."""
 
 
-def take_screenshot(page_path: Path, color_scheme: str) -> tuple[str, bytes]:
-    """Return an image of the page in ID card mode, and its file extension.
-
-    The color scheme is either light or dark.
-    """
+@contextmanager
+def open_browser() -> Iterator["Browser"]:
     try:
-        # Optional dependency that is only needed for the screenshot
+        # Optional dependency that is only needed for creating images
         # pylint: disable-next=import-outside-toplevel
         from playwright.sync_api import Error, sync_playwright
     except ImportError as error:
-        raise ConfigError(
-            "og.image: taking a screenshot requires Playwright. "
-            f"Run pip install 'piacere[screenshot]', {_IMAGE_HINT}"
+        raise BrowserError(
+            "Playwright is not installed. "
+            "Run pip install 'piacere[screenshot]' to install it."
         ) from error
 
     with sync_playwright() as playwright:
@@ -55,25 +56,49 @@ def take_screenshot(page_path: Path, color_scheme: str) -> tuple[str, bytes]:
             except Error:
                 continue
         if browser is None:
-            raise ConfigError(
-                "og.image: no browser found for taking a screenshot. "
-                f"Run playwright install chromium, {_IMAGE_HINT}"
+            raise BrowserError(
+                "No browser found. "
+                "Run playwright install chromium to install one."
             )
         try:
-            page = browser.new_page(
-                viewport=_VIEWPORT, color_scheme=color_scheme
-            )
-            page.goto(page_path.resolve().as_uri())
-            css = files("piacere").joinpath("static/id-card.css")
-            page.add_style_tag(content=css.read_text(encoding="utf-8"))
-            page.evaluate(_FIT_CARD, _MARGIN)
-            return _capture(page)
+            yield browser
         except Error as error:
-            raise ConfigError(
-                f"og.image: taking a screenshot failed: {error}"
-            ) from error
+            raise BrowserError(str(error)) from error
         finally:
             browser.close()
+
+
+def take_screenshot(
+    browser: "Browser", page_path: Path, color_scheme: str
+) -> tuple[str, bytes]:
+    """Return an image of the page in ID card mode, and its file extension.
+
+    The color scheme is either light or dark.
+    """
+    page = _open_page(browser, page_path, SCREENSHOT_SIZE, color_scheme)
+    css = files("piacere").joinpath("static/id-card.css")
+    page.add_style_tag(content=css.read_text(encoding="utf-8"))
+    page.evaluate(_FIT_CARD, _MARGIN)
+    return _capture(page)
+
+
+def render_icon(browser: "Browser", page_path: Path, size: int) -> bytes:
+    """Return a PNG image of a page with only the icon, in light mode."""
+    page = _open_page(browser, page_path, (size, size), "light")
+    if not page.evaluate("document.images[0].naturalWidth"):
+        raise ConfigError("favicon: not a valid image")
+    return page.screenshot(omit_background=True)
+
+
+def _open_page(
+    browser: "Browser", path: Path, size: tuple[int, int], color_scheme: str
+) -> "Page":
+    width, height = size
+    page = browser.new_page(
+        viewport={"width": width, "height": height}, color_scheme=color_scheme
+    )
+    page.goto(path.resolve().as_uri())
+    return page
 
 
 def _capture(page: "Page") -> tuple[str, bytes]:

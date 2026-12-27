@@ -1,5 +1,6 @@
 """Render a site into a directory of static files."""
 
+import logging
 import re
 import shutil
 import tempfile
@@ -7,6 +8,7 @@ import unicodedata
 from dataclasses import asdict
 from importlib.resources import files
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import unquote, urljoin, urlsplit
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
@@ -22,7 +24,19 @@ from piacere.config import (
     Site,
 )
 from piacere.favicon import generate_waves
-from piacere.screenshot import take_screenshot
+from piacere.image_size import get_image_size
+from piacere.screenshot import (
+    SCREENSHOT_SIZE,
+    BrowserError,
+    open_browser,
+    render_icon,
+    take_screenshot,
+)
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Browser
+
+_log = logging.getLogger(__name__)
 
 _env = Environment(
     loader=PackageLoader("piacere"),
@@ -56,12 +70,13 @@ _MEDIA = {
 
 
 def build_site(
-    site: Site, source_dir: Path, output_dir: Path, screenshot: bool = True
+    site: Site, source_dir: Path, output_dir: Path, render_images: bool = False
 ) -> list[Path]:
     """Write the site to output_dir and return the written files.
 
-    Local image paths are relative to source_dir. If screenshot is False, a
-    screenshot is not taken for the Open Graph image.
+    Local image paths are relative to source_dir. If render_images is
+    True, a browser is used to take a screenshot for the Open Graph image and
+    to create PNG versions of the favicon.
     """
     photo_source, photo_url = _resolve_image("photo", site.photo, source_dir)
     favicon_svg = _favicon_svg(site)
@@ -88,22 +103,22 @@ def build_site(
             card_files |= images
         cards.append((card, content))
 
-    og_source, og_name, preview = None, None, None
+    og_source, og_name, og_size = None, None, None
     color_scheme = _screenshot_color_scheme(site)
+    rendered = {}
+    if render_images and (color_scheme or favicon_url == "favicon.svg"):
+        rendered = _render_images(site, source_dir, color_scheme)
     if color_scheme:
         og_name = "og-image.png"
-        if screenshot:
-            # Use a temporary copy to not write anything if this fails
-            with tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir:
-                build_site(site, source_dir, Path(temp_dir), screenshot=False)
-                extension, preview = take_screenshot(
-                    Path(temp_dir) / "index.html", color_scheme
-                )
-            og_name = f"og-image{extension}"
+        if "og-image.jpg" in rendered:
+            og_name = "og-image.jpg"
+        og_size = SCREENSHOT_SIZE
     elif site.og:
         og_source, og_name = _resolve_image(
             "og-image", site.og.image, source_dir
         )
+        if og_source:
+            og_size = get_image_size(og_source.read_bytes())
 
     html = _env.get_template("index.html").render(
         site=site,
@@ -112,6 +127,8 @@ def build_site(
         favicon_url=favicon_url,
         backgrounds=backgrounds,
         og_image=_absolute_url(site.og.url, og_name) if site.og else None,
+        og_image_size=og_size,
+        has_png_icons="apple-touch-icon.png" in rendered,
     )
 
     copied = background_files | card_files
@@ -123,7 +140,7 @@ def build_site(
         copied[og_name] = og_source
 
     css = files("piacere").joinpath("static/style.css")
-    created = {
+    created = rendered | {
         "index.html": html.encode(),
         "style.css": (
             css.read_text(encoding="utf-8")
@@ -133,8 +150,6 @@ def build_site(
     }
     if favicon_svg:
         created[favicon_url] = favicon_svg.encode()
-    if preview:
-        created[og_name] = preview
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, source in copied.items():
@@ -142,6 +157,67 @@ def build_site(
     for name, content in created.items():
         (output_dir / name).write_bytes(content)
     return [output_dir / name for name in sorted(copied | created)]
+
+
+def _render_images(
+    site: Site, source_dir: Path, color_scheme: str | None
+) -> dict[str, bytes]:
+    """Return images created with a browser by output name.
+
+    The screenshot is taken only if it has a color scheme, and then a missing
+    browser is an error. The PNG icons are optional.
+    """
+    images = {}
+    try:
+        with (
+            tempfile.TemporaryDirectory(prefix="piacere-") as temp_dir,
+            open_browser() as browser,
+        ):
+            page_dir = Path(temp_dir)
+            build_site(site, source_dir, page_dir)
+            if color_scheme:
+                extension, image = take_screenshot(
+                    browser, page_dir / "index.html", color_scheme
+                )
+                images[f"og-image{extension}"] = image
+            if (page_dir / "favicon.svg").exists():
+                images |= _render_icons(browser, site, page_dir)
+    except BrowserError as error:
+        if color_scheme:
+            raise ConfigError(
+                f"og.image: cannot take a screenshot. {error} "
+                "To use an existing image instead, set og.image."
+            ) from error
+        _log.warning("PNG versions of the favicon not created. %s", error)
+        return {}
+    return images
+
+
+def _render_icons(
+    browser: "Browser", site: Site, page_dir: Path
+) -> dict[str, bytes]:
+    """Return PNG versions of the SVG favicon by output name."""
+    icons = {}
+    # iOS rounds the corners and does not support transparency
+    full_bleed_svg = _favicon_svg(site, full_bleed=True)
+    if full_bleed_svg:
+        (page_dir / "full-bleed.svg").write_bytes(full_bleed_svg.encode())
+    for name, image_url, size, background in (
+        ("favicon-32x32.png", "favicon.svg", 32, False),
+        (
+            "apple-touch-icon.png",
+            "full-bleed.svg" if full_bleed_svg else "favicon.svg",
+            180,
+            True,
+        ),
+    ):
+        page = page_dir / "icon.html"
+        html = _env.get_template("icon.html").render(
+            image_url=image_url, background=background
+        )
+        page.write_text(html, encoding="utf-8")
+        icons[name] = render_icon(browser, page, size)
+    return icons
 
 
 def _opens_in_new_tab(target: str) -> bool:
@@ -300,12 +376,13 @@ def _absolute_url(page_url: str, url: str) -> str:
     return urljoin(base, url)
 
 
-def _favicon_svg(site: Site) -> str | None:
+def _favicon_svg(site: Site, full_bleed: bool = False) -> str | None:
     """Return None if the favicon is an existing image."""
     generated = _GENERATED_FAVICON.fullmatch(site.favicon or "waves()")
     if generated:
         return _env.get_template("favicon.svg").render(
             accent=site.colors.accent,
+            full_bleed=full_bleed,
             waves=generate_waves(_full_seed(site, generated[1])),
         )
     if _is_emoji(site.favicon):

@@ -44,10 +44,8 @@ def create_server(
 
     def rebuild() -> None:
         with lock:
-            # Taking a screenshot on every page load would be slow
-            build_site(
-                load_site(config), config.parent, output_dir, screenshot=False
-            )
+            # Images are not rendered, as it would slow down every page load
+            build_site(load_site(config), config.parent, output_dir)
 
     rebuild()
 
