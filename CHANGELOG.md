@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- "Created with piacere" text in the page footer. Set `credit: false` to hide it.
+
+## [0.1.1] - 2026-12-27
+
+### Added
+
+- License and project links in the package metadata.
+
+### Changed
+
+- Installation instructions in the README use the package from PyPI.
+
+## [0.1.0] - 2026-12-27
+
+### Added
+
+- `piacere build` command for generating a static website from a YAML file.
+- `piacere dev` command for previewing the website locally.
+- Mobile-first page with a title, subtitle, photo, and description. A
+  placeholder image is shown if there is no photo.
+- Cards with links or Markdown content.
+- Favicon from an emoji or an image.
+- Configurable foreground, background, and accent colors, with support for light
+  and dark mode.
+- Generated `valley` and `waves` backgrounds, and support for images and CSS
+  values as the background.
+
+[Unreleased]: https://github.com/kangasta/piacere/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/kangasta/piacere/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/kangasta/piacere/releases/tag/v0.1.0

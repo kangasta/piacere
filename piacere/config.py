@@ -77,6 +77,7 @@ class Site:
     favicon: str = DEFAULT_FAVICON
     colors: Colors = Colors()
     background: Background = Background()
+    credit: bool = True
 
 
 def load_site(path: Path) -> Site:
@@ -101,6 +102,7 @@ def parse_site(data: Any) -> Site:
             "favicon",
             "colors",
             "background",
+            "credit",
         },
         "site",
     )
@@ -117,6 +119,7 @@ def parse_site(data: Any) -> Site:
         favicon=_text(data, "favicon") or DEFAULT_FAVICON,
         colors=_parse_colors(data.get("colors")),
         background=_parse_background(data),
+        credit=_parse_credit(data),
     )
 
 
@@ -159,6 +162,13 @@ def _parse_colors(data: Any) -> Colors:
     names = ("foreground", "background", "accent")
     _check_fields(data, set(names), "colors")
     return Colors(**{name: _color(data, name, "colors.") for name in names})
+
+
+def _parse_credit(data: dict) -> bool:
+    value = data.get("credit", True)
+    if not isinstance(value, bool):
+        raise ConfigError(f"credit: expected true or false, got {value!r}")
+    return value
 
 
 def _parse_background(data: dict) -> Background:

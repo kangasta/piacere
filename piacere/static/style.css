@@ -63,6 +63,10 @@ html {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
   color: var(--foreground);
   font-family: var(--font);
@@ -93,7 +97,10 @@ body::before {
 
 main {
   display: grid;
+  flex: 1 0 auto;
+  align-content: start;
   gap: var(--gap);
+  width: 100%;
   max-width: var(--width);
   margin: 0 auto;
   padding: 1rem 1rem 6rem;
@@ -327,6 +334,39 @@ h1 {
 .link .description {
   display: block;
   font-size: 0.9375rem;
+}
+
+/* Placed in the empty space below the cards. The overlap has to be smaller than
+   the height of the footer to not make the page scroll. */
+footer {
+  width: 100%;
+  max-width: var(--width);
+  margin: -2rem auto 0;
+  padding: 0 1rem;
+  text-align: right;
+}
+
+.credit {
+  display: inline-block;
+  margin: 0;
+  padding: 0.25rem 0.75rem 0.5rem;
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--foreground-muted);
+  font-size: 0.875rem;
+}
+
+.credit a {
+  color: inherit;
+}
+
+.credit a:hover {
+  color: var(--accent);
+}
+
+.credit a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (min-width: 40rem) {
