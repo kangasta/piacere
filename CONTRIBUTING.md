@@ -43,6 +43,9 @@ pycodestyle piacere tests
 pylint piacere tests
 ```
 
+The tests take a screenshot with Chrome or Edge. If you have neither, run
+`playwright install chromium` first.
+
 The tests and checks are run for pull requests with all supported Python versions.
 
 Most formatting errors can be fixed automatically with autopep8:

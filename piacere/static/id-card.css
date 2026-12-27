@@ -1,0 +1,28 @@
+/* ID card mode for the default Open Graph image. Added after style.css to show
+   only the profile card, in the same single column layout as on mobile. */
+:root {
+  --width: 24rem;
+}
+
+body {
+  height: 100vh;
+  overflow: hidden;
+}
+
+main {
+  align-content: center;
+  padding-block: 0;
+}
+
+.profile {
+  display: block;
+}
+
+.photo {
+  width: 100%;
+}
+
+main > :not(.profile),
+footer {
+  display: none;
+}

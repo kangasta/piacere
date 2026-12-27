@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from piacere.background import generate_background
 from piacere.cli import main
@@ -369,6 +370,101 @@ class BackgroundTest(TempDirTestCase):
                     self.build(background=value)
 
 
+class OpenGraphTest(TempDirTestCase):
+    def build(self, og, **fields):
+        site = parse_site({"title": "A & B", "og": og, **fields})
+        build_site(site, self.path, self.path / "public")
+        return (self.path / "public/index.html").read_text(encoding="utf-8")
+
+    def assert_property(self, html, name, content):
+        self.assertIn(
+            f'<meta property="og:{name}" content="{content}">', html
+        )
+
+    def test_not_added_without_url(self):
+        with patch("piacere.generator.take_screenshot") as screenshot:
+            for og in (None, {}, {"url": ""}, {"image": "nope.png"}):
+                with self.subTest(og=og):
+                    self.assertNotIn("og:", self.build(og))
+        screenshot.assert_not_called()
+
+    def test_local_image(self):
+        (self.path / "me.JPG").write_bytes(b"image")
+        html = self.build(
+            {"url": "https://example.com/me", "image": "me.JPG"},
+            subtitle="Developer",
+            description="Likes\ncoffee",
+        )
+
+        self.assert_property(html, "title", "A &amp; B")
+        self.assert_property(html, "type", "website")
+        self.assert_property(html, "url", "https://example.com/me")
+        self.assert_property(html, "description", "Likes coffee")
+        self.assert_property(
+            html, "image", "https://example.com/me/og-image.jpg"
+        )
+        image = (self.path / "public/og-image.jpg").read_bytes()
+        self.assertEqual(image, b"image")
+
+    def test_image_url(self):
+        image = "https://cdn.example.com/me.png"
+        for page, configured, expected in (
+            ("https://a.example", image, image),
+            ("https://a.example", None, "https://a.example/og-image.png"),
+            ("https://a.example/b/", None, "https://a.example/b/og-image.png"),
+            (
+                "https://a.example/b/index.html?c=d/e.f#g",
+                None,
+                "https://a.example/b/og-image.png",
+            ),
+        ):
+            with (
+                self.subTest(page=page, configured=configured),
+                patch(
+                    "piacere.generator.take_screenshot", return_value=b"png"
+                ),
+            ):
+                html = self.build({"url": page, "image": configured})
+                self.assert_property(html, "image", expected)
+
+    def test_description_defaults_to_subtitle(self):
+        og = {"url": "https://a.example", "image": "https://a.example/b.png"}
+
+        self.assertNotIn("og:description", self.build(og))
+        html = self.build(og, subtitle="Developer")
+        self.assert_property(html, "description", "Developer")
+
+    def test_default_image_is_screenshot(self):
+        self.build({"url": "https://a.example"})
+
+        image = (self.path / "public/og-image.png").read_bytes()
+        self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = image[16:20], image[20:24]
+        self.assertEqual(int.from_bytes(width), 1200)
+        self.assertEqual(int.from_bytes(height), 630)
+
+    def test_screenshot_shows_only_basic_details(self):
+        og = {"url": "https://a.example"}
+        links = {"type": "links", "links": [{"title": "L", "target": "/l"}]}
+        text = {"type": "markdown", "content": "Text"}
+        images = []
+        for fields in ({"credit": False}, {"cards": [text, links]}):
+            self.build(og, **fields)
+            images.append((self.path / "public/og-image.png").read_bytes())
+
+        self.assertTrue(images[0] == images[1], "screenshots are different")
+
+    def test_missing_playwright_writes_nothing(self):
+        with patch.dict("sys.modules", {"playwright.sync_api": None}):
+            with self.assertRaisesRegex(ConfigError, r"piacere\[screenshot\]"):
+                self.build({"url": "https://a.example"})
+        self.assertFalse((self.path / "public").exists())
+
+    def test_missing_image(self):
+        with self.assertRaisesRegex(ConfigError, "og-image: file not found"):
+            self.build({"url": "https://a.example", "image": "nope.png"})
+
+
 class ParseSiteTest(unittest.TestCase):
     def test_invalid_config(self):
         cases = [
@@ -412,6 +508,15 @@ class ParseSiteTest(unittest.TestCase):
             ({"accent": "rgb((1)"}, "colors.accent: not a valid color"),
         ):
             cases.append(({"title": "A", "colors": colors}, message))
+        for og, message in (
+            ("https://a.example", "og: expected a mapping"),
+            ({"title": "x"}, r"og: unknown field\(s\): title"),
+            ({"url": 1}, "og.url: expected text"),
+            ({"url": "a.example"}, r"og.url: expected an http\(s\) URL"),
+            ({"url": "https://"}, r"og.url: expected an http\(s\) URL"),
+            ({"url": "https://[a"}, r"og.url: expected an http\(s\) URL"),
+        ):
+            cases.append(({"title": "A", "og": og}, message))
         for data, message in cases:
             with self.subTest(data=data):
                 with self.assertRaisesRegex(ConfigError, message):
@@ -422,7 +527,7 @@ class BuildCommandTest(TempDirTestCase):
     def test_builds_examples(self):
         common = {"index.html", "style.css", "favicon.svg"}
         for name, files in (
-            ("with-photo", common | {"photo.svg"}),
+            ("with-photo", common | {"photo.svg", "og-image.png"}),
             ("with-colors", common),
         ):
             with self.subTest(name=name):

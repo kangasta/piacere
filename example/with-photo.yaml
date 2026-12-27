@@ -24,3 +24,5 @@ cards:
         target: https://example.com/photos
       - title: Email
         target: mailto:max@example.com
+og:
+  url: https://example.com/

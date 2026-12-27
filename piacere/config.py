@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -68,6 +69,14 @@ class Background:
 
 
 @dataclass(frozen=True)
+class OpenGraph:
+    """Metadata for link previews. None as image uses a screenshot."""
+
+    url: str
+    image: str | None = None
+
+
+@dataclass(frozen=True)
 class Site:
     title: str
     subtitle: str | None = None
@@ -78,6 +87,7 @@ class Site:
     colors: Colors = Colors()
     background: Background = Background()
     credit: bool = True
+    og: OpenGraph | None = None
 
 
 def load_site(path: Path) -> Site:
@@ -103,6 +113,7 @@ def parse_site(data: Any) -> Site:
             "colors",
             "background",
             "credit",
+            "og",
         },
         "site",
     )
@@ -120,6 +131,7 @@ def parse_site(data: Any) -> Site:
         colors=_parse_colors(data.get("colors")),
         background=_parse_background(data),
         credit=_parse_credit(data),
+        og=_parse_open_graph(data.get("og")),
     )
 
 
@@ -169,6 +181,28 @@ def _parse_credit(data: dict) -> bool:
     if not isinstance(value, bool):
         raise ConfigError(f"credit: expected true or false, got {value!r}")
     return value
+
+
+def _parse_open_graph(data: Any) -> OpenGraph | None:
+    """Return None if there is no URL, as the metadata requires it."""
+    if data is None:
+        return None
+    _check_fields(data, {"url", "image"}, "og")
+    url = _text(data, "url", "og.")
+    image = _text(data, "image", "og.")
+    if url is None:
+        return None
+    if not _is_web_url(url):
+        raise ConfigError(f"og.url: expected an http(s) URL, got {url}")
+    return OpenGraph(url=url, image=image)
+
+
+def _is_web_url(value: str) -> bool:
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
 def _parse_background(data: dict) -> Background:
