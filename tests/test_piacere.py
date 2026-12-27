@@ -61,6 +61,14 @@ class BuildSiteTest(TempDirTestCase):
         self.assertNotIn("subtitle", html)
         self.assertNotIn("<nav", html)
 
+    def test_credit_can_be_disabled(self):
+        link = 'href="https://github.com/kangasta/piacere"'
+
+        self.assertIn(link, self.build(parse_site({"title": "Alex"})))
+        html = self.build(parse_site({"title": "Alex", "credit": False}))
+        self.assertNotIn(link, html)
+        self.assertNotIn("<footer", html)
+
     def test_escapes_content(self):
         link = Link(title="A & B", target='"><script>')
         html = self.build(Site(title="<b>A</b>", cards=(LinksCard((link,)),)))
@@ -370,6 +378,8 @@ class ParseSiteTest(unittest.TestCase):
             ({"title": "A", "foto": "x"}, r"unknown field\(s\): foto"),
             ({"title": "A", "links": []}, r"unknown field\(s\): links"),
             ({"title": "A", "cards": {}}, "cards: expected a list"),
+            ({"title": "A", "credit": "no"}, "credit: expected true or"),
+            ({"title": "A", "credit": None}, "credit: expected true or"),
         ]
         for card, message in (
             ("x", r"cards\[0\]: expected a mapping"),

@@ -18,5 +18,10 @@
   <main>
     {% block content %}{% endblock %}
   </main>
+  {% if site.credit %}
+  <footer>
+    <p class="card credit">Created with <a href="https://github.com/kangasta/piacere" target="_blank" rel="noopener">piacere</a></p>
+  </footer>
+  {% endif %}
 </body>
 </html>

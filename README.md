@@ -76,6 +76,7 @@ cards:
 | `background` | no | Page background, see [Background](#background). Generated from the page colors by default |
 | `colors` | no | Page colors, see [Colors](#colors) |
 | `cards` | no | List of cards to show below the basic details, see [Cards](#cards) |
+| `credit` | no | Set to `false` to hide the "Created with piacere" text in the footer. Defaults to `true` |
 
 ### Cards
 
