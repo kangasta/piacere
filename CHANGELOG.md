@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Added
 
 - `piacere version` command for printing the versions of piacere and its key
@@ -19,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Large JPEG, PNG, and WebP photos are cropped to a square and scaled down to
   512x512 and 1024x1024 pixel WebP images. The metadata of the photo, such as
   location, is not included in these versions.
+- Pillow is a new required dependency.
 
 ## [0.4.0] - 2026-12-28
 
@@ -88,7 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated `valley` and `waves` backgrounds, and support for images and CSS
   values as the background.
 
-[Unreleased]: https://github.com/kangasta/piacere/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kangasta/piacere/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kangasta/piacere/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/kangasta/piacere/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kangasta/piacere/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kangasta/piacere/compare/v0.1.1...v0.2.0

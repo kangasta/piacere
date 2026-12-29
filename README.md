@@ -182,8 +182,12 @@ not support SVG, and `apple-touch-icon.png` for the iOS home screen. This requir
 the `screenshot` extra, see [Installation](#installation). Without it, the build
 shows a warning and leaves them out.
 
-The PNG versions use the light mode colors. Emojis look the same as on the computer
-that builds the site, which needs to have an emoji font.
+The PNG versions use the light mode colors.
+
+Emojis look different on different systems. The SVG favicon uses the emoji font of
+the visitor's device, but the PNG versions use the one on the computer that builds
+the site. The icons can therefore differ from each other, and from those built on
+another system, e.g. in CI. The computer needs to have an emoji font.
 
 ### Background
 
