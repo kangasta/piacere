@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
     <header class="card profile">
-      {% if photo_url %}
-      <img class="photo" src="{{ photo_url }}" alt="{{ site.title }}">
+      {% if photo_urls %}
+      {% if photo_urls | length > 1 %}
+      <img class="photo" src="{{ photo_urls | last }}" srcset="{% for url, width in photo_urls.items() %}{{ url }} {{ width }}w{{ ", " if not loop.last }}{% endfor %}" sizes="(min-width: 40rem) 16rem, (min-width: 26rem) 24rem, calc(100vw - 2rem)" alt="{{ site.title }}">
+      {% else %}
+      <img class="photo" src="{{ photo_urls | last }}" alt="{{ site.title }}">
+      {% endif %}
       {% else %}
       {% include "placeholder.svg" %}
 

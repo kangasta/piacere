@@ -24,7 +24,7 @@ from piacere.config import (
     Site,
 )
 from piacere.favicon import generate_waves
-from piacere.image_size import get_image_size
+from piacere.images import PHOTO_SIZES, get_image_size, resize_photo
 from piacere.screenshot import (
     SCREENSHOT_SIZE,
     BrowserError,
@@ -78,7 +78,9 @@ def build_site(
     True, a browser is used to take a screenshot for the Open Graph image and
     to create PNG versions of the favicon.
     """
-    photo_source, photo_url = _resolve_image("photo", site.photo, source_dir)
+    photo_urls, photo_files, photo_versions = _resolve_photo(
+        site.photo, source_dir
+    )
     favicon_svg = _favicon_svg(site)
     if favicon_svg:
         favicon_source, favicon_url = None, "favicon.svg"
@@ -123,7 +125,7 @@ def build_site(
     html = _env.get_template("index.html").render(
         site=site,
         cards=cards,
-        photo_url=photo_url,
+        photo_urls=photo_urls,
         favicon_url=favicon_url,
         backgrounds=backgrounds,
         og_image=_absolute_url(site.og.url, og_name) if site.og else None,
@@ -131,16 +133,14 @@ def build_site(
         has_png_icons="apple-touch-icon.png" in rendered,
     )
 
-    copied = background_files | card_files
-    if photo_source:
-        copied[photo_url] = photo_source
+    copied = background_files | card_files | photo_files
     if favicon_source:
         copied[favicon_url] = favicon_source
     if og_source:
         copied[og_name] = og_source
 
     css = files("piacere").joinpath("static/style.css")
-    created = rendered | {
+    created = rendered | photo_versions | {
         "index.html": html.encode(),
         "style.css": (
             css.read_text(encoding="utf-8")
@@ -350,6 +350,29 @@ def _resolve_image(
     if not source.is_file():
         raise ConfigError(f"{field}: file not found: {source}")
     return source, f"{field}{source.suffix.lower()}"
+
+
+def _resolve_photo(
+    photo: str | None, source_dir: Path
+) -> tuple[dict[str, int | None], dict[str, Path], dict[str, bytes]]:
+    """Return widths by URL, and files to copy and to create by output name.
+
+    The URLs are from the smallest to the largest. The width can be None only
+    if there is a single URL.
+    """
+    source, url = _resolve_image("photo", photo, source_dir)
+    if not source:
+        return {url: None} if url else {}, {}, {}
+
+    width, versions = resize_photo(source)
+    created = {
+        f"photo-{size}.webp": image for size, image in versions.items()
+    }
+    urls = dict(zip(created, versions))
+    if len(versions) == len(PHOTO_SIZES):
+        return urls, {}, created
+    # The original is the largest version, as it is not larger than all sizes
+    return urls | {url: width}, {url: source}, created
 
 
 def _screenshot_color_scheme(site: Site) -> str | None:

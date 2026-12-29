@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 from xml.etree import ElementTree
 
+from PIL import Image
+
 from piacere.background import generate_background
 from piacere.cli import main
 from piacere.config import (
@@ -19,7 +21,7 @@ from piacere.config import (
     parse_site,
 )
 from piacere.generator import build_site
-from piacere.image_size import get_image_size
+from piacere.images import get_image_size
 from piacere.screenshot import _capture
 
 EXAMPLES = Path(__file__).parent.parent / "example"
@@ -477,8 +479,7 @@ class OpenGraphTest(TempDirTestCase):
         )
 
     def test_dimensions_of_configured_image(self):
-        png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x04\0\0\0\x02\0"
-        (self.path / "me.png").write_bytes(png)
+        Image.new("RGB", (1024, 512)).save(self.path / "me.png")
         (self.path / "me.webp").write_bytes(b"image")
         og = {"url": "https://a.example"}
 
@@ -654,25 +655,142 @@ class PngIconsTest(TempDirTestCase):
         self.assertNotIn("apple-touch-icon", html)
 
 
-class ImageSizeTest(unittest.TestCase):
-    def test_jpeg(self):
-        start = b"\xff\xd8\xff\xe0\x00\x04ab"
-        frame = b"\xff\xff\xc2\x00\x11\x08\x02\x76\x04\xb0\x03"
+class ImagesTest(TempDirTestCase):
+    def save(self, name, size, mode="RGB", **options):
+        Image.new(mode, size).save(self.path / name, **options)
 
-        self.assertEqual(get_image_size(start + frame), (1200, 630))
+    def build(self, photo):
+        output = self.path / "public"
+        build_site(Site(title="Alex", photo=photo), self.path, output)
+        html = (output / "index.html").read_text(encoding="utf-8")
+        photos = {}
+        for path in output.glob("photo*"):
+            with Image.open(path) as image:
+                photos[path.name] = image.size
+        return re.search("<img[^>]*>", html)[0], photos
 
-    def test_unknown_or_broken_images(self):
-        for data in (
-            b"",
-            b"GIF89a",
-            b"\x89PNG\r\n\x1a\n",
-            b"\xff\xd8",
-            b"\xff\xd8\xff\xe0\xff\xff" + 10 * b"a",
-            b"\xff\xd8" + 20 * b"\xff",
-            b"\xff\xd8\xff\xe0" + 20 * b"\0",
-        ):
+    def test_image_size(self):
+        for name in ("a.png", "a.jpg"):
+            self.save(name, (120, 63))
+            data = (self.path / name).read_bytes()
+            self.assertEqual(get_image_size(data), (120, 63))
+        for data in (b"", b"<svg/>", b"\x89PNG\r\n\x1a\n", b"\xff\xd8"):
             with self.subTest(data=data):
                 self.assertIsNone(get_image_size(data))
+
+    def test_large_photo_is_replaced_with_square_versions(self):
+        for name in ("a.JPG", "b.png", "c.webp"):
+            with self.subTest(name=name):
+                self.save(name, (1500, 1025))
+                img, photos = self.build(name)
+                self.assertEqual(
+                    photos,
+                    {
+                        "photo-512.webp": (512, 512),
+                        "photo-1024.webp": (1024, 1024),
+                    },
+                )
+                self.assertIn('src="photo-1024.webp"', img)
+                self.assertIn(
+                    'srcset="photo-512.webp 512w, photo-1024.webp 1024w" '
+                    'sizes="',
+                    img,
+                )
+
+    def test_original_is_used_if_not_larger_than_all_versions(self):
+        self.save("me.png", (1100, 1024))
+        img, photos = self.build("me.png")
+
+        self.assertEqual(
+            photos,
+            {"photo-512.webp": (512, 512), "photo.png": (1100, 1024)},
+        )
+        self.assertIn('src="photo.png"', img)
+        self.assertIn('"photo-512.webp 512w, photo.png 1100w"', img)
+
+    def test_small_photo_is_copied(self):
+        self.save("me.png", (2000, 512))
+        img, photos = self.build("me.png")
+
+        self.assertEqual(photos, {"photo.png": (2000, 512)})
+        self.assertNotIn("srcset", img)
+
+    def test_photo_is_cropped_from_center(self):
+        image = Image.new("RGB", (1200, 3000), "red")
+        image.paste("blue", (0, 900, 1200, 2100))
+        image.save(self.path / "me.png")
+        self.build("me.png")
+
+        with Image.open(self.path / "public/photo-512.webp") as result:
+            for y in (5, 256, 506):
+                red, _, blue = result.getpixel((256, y))
+                self.assertGreater(blue, red)
+
+    def test_rotation_is_applied_and_metadata_removed(self):
+        image = Image.new("RGB", (1600, 1200), "red")
+        image.paste("blue", (800, 0, 1600, 1200))
+        exif = Image.Exif()
+        exif[0x0112] = 6  # Rotate 90 degrees clockwise
+        exif[0x010F] = "Camera"
+        for name in ("me.jpg", "me.png", "me.webp"):
+            with self.subTest(name=name):
+                image.save(
+                    self.path / name, exif=exif, icc_profile=b"profile"
+                )
+                self.build(name)
+                path = self.path / "public" / "photo-512.webp"
+                with Image.open(path) as result:
+                    red, _, blue = result.convert("RGB").getpixel((256, 20))
+                    self.assertGreater(red, blue)
+                    self.assertFalse(result.getexif())
+                    self.assertEqual(result.info["icc_profile"], b"profile")
+
+    def test_transparency_is_kept(self):
+        self.save("me.png", (600, 600), "P", transparency=0)
+        self.build("me.png")
+
+        with Image.open(self.path / "public/photo-512.webp") as result:
+            self.assertEqual(result.getpixel((0, 0))[3], 0)
+
+    def test_other_color_spaces(self):
+        for mode in ("L", "CMYK"):
+            with self.subTest(mode=mode):
+                self.save("me.jpg", (600, 600), mode, icc_profile=b"profile")
+                self.build("me.jpg")
+                path = self.path / "public/photo-512.webp"
+                with Image.open(path) as result:
+                    self.assertEqual(result.mode, "RGB")
+                    self.assertNotIn("icc_profile", result.info)
+
+        self.save("me.png", (600, 600), "I;16")
+        (self.path / "public/photo-512.webp").unlink()
+        self.assertEqual(
+            self.build("me.png")[1].get("photo.png"), (600, 600)
+        )
+        self.assertFalse((self.path / "public/photo-512.webp").exists())
+
+    def test_photo_with_multiple_images(self):
+        images = [Image.new("RGB", (600, 600), c) for c in ("red", "blue")]
+        options = {"save_all": True, "append_images": images[1:]}
+        # Phones save additional images, but animations are copied as they are
+        images[0].save(self.path / "me.jpg", "MPO", **options)
+        images[0].save(self.path / "me.webp", **options)
+
+        self.assertNotIn("srcset", self.build("me.webp")[0])
+        self.assertIn("photo-512.webp", self.build("me.jpg")[1])
+
+    def test_broken_photo(self):
+        self.save("me.png", (600, 600))
+        data = (self.path / "me.png").read_bytes()
+        (self.path / "me.png").write_bytes(data[:len(data) // 2])
+        with self.assertRaisesRegex(ConfigError, "photo: cannot resize"):
+            self.build("me.png")
+
+    def test_changed_photo_is_resized_again(self):
+        self.save("me.png", (600, 600))
+        self.assertIn("photo.png", self.build("me.png")[1])
+        self.save("me.png", (1200, 1200))
+        self.assertIn("photo-1024.webp", self.build("me.png")[1])
 
 
 class ParseSiteTest(unittest.TestCase):
@@ -750,7 +868,14 @@ class VersionCommandTest(unittest.TestCase):
         self.assertRegex(version, r"^\d+\.\d+")
         self.assertEqual(
             list(versions),
-            ["Jinja2", "markdown-it-py", "PyYAML", "playwright", "Python"],
+            [
+                "Jinja2",
+                "markdown-it-py",
+                "pillow",
+                "PyYAML",
+                "playwright",
+                "Python",
+            ],
         )
         for name, version in versions.items():
             with self.subTest(name=name):
