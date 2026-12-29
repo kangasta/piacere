@@ -13,7 +13,7 @@ from piacere.dev import serve
 from piacere.generator import build_site
 
 # Playwright is optional
-_DEPENDENCIES = ("Jinja2", "markdown-it-py", "PyYAML", "playwright")
+_DEPENDENCIES = ("Jinja2", "markdown-it-py", "pillow", "PyYAML", "playwright")
 
 
 class _LogHandler(logging.StreamHandler):

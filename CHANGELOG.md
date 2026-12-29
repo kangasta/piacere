@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Messages about starting slow tasks, such as creating the preview image, in
   `piacere build`.
 
+### Changed
+
+- Large JPEG, PNG, and WebP photos are cropped to a square and scaled down to
+  512x512 and 1024x1024 pixel WebP images. The metadata of the photo, such as
+  location, is not included in these versions.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added

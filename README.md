@@ -90,7 +90,7 @@ cards:
 | --- | --- | --- |
 | `title` | yes | Heading, e.g. your name. Also used as the page title, together with the subtitle |
 | `subtitle` | no | Short line below the title |
-| `photo` | no | Path relative to the YAML file, or an `http(s)` URL. A placeholder image is shown if not set |
+| `photo` | no | Path relative to the YAML file, or an `http(s)` URL. See [Photo](#photo). A placeholder image is shown if not set |
 | `favicon` | no | Emoji, path relative to the YAML file, an `http(s)` URL, or generated waves, see [Favicon](#favicon). Defaults to `waves()` |
 | `description` | no | Plain text; line breaks are kept |
 | `background` | no | Page background, see [Background](#background). Generated from the page colors by default |
@@ -98,6 +98,19 @@ cards:
 | `cards` | no | List of cards to show below the basic details, see [Cards](#cards) |
 | `credit` | no | Set to `false` to hide the "Created with piacere" text in the footer. Defaults to `true` |
 | `og` | no | Open Graph metadata for link previews, see [Link previews](#link-previews) |
+
+### Photo
+
+The photo is shown as a square. If it has another shape, it is cropped from the
+center.
+
+JPEG, PNG, and WebP photos are also cropped and scaled down to 512x512 and
+1024x1024 pixels when they are larger than that, and saved as WebP. The browser
+downloads the version that fits the screen. The original is included in the output
+only if it is not larger than 1024x1024 pixels. Metadata, such as the location, is
+removed from the scaled versions but not from the original.
+
+Other images, such as SVGs and animations, are copied as they are.
 
 ### Cards
 
@@ -232,8 +245,8 @@ is the same as on the page. The URL is also set as the canonical URL of the page
 which search engines use if the page is available in many addresses.
 
 To use your own image, prefer a PNG or JPEG of 1200x630 pixels. The dimensions of
-the image are included in the metadata if it is a local file in one of these
-formats.
+the image are included in the metadata if it is a local file in a common image
+format, such as PNG, JPEG, or WebP.
 
 #### Screenshot
 
